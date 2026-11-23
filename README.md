@@ -127,6 +127,18 @@ fig = (ph.trees.plot(tree, stem=False)
 stem. Omit it to start at each clade's own node. `fig.clade_box(..., start=0.5)` supplies the matching
 pixel box for zoom connectors. Unrooted trees have no depth axis and reject this option.
 
+For rates or counts spanning orders of magnitude, the time panels under a tree accept
+`log=True`:
+
+```python
+rates = ph.trees.node_points({"r": 6, "x": 170, "y": 30000}, line=True, log=True)
+ph.below(fig, rates)
+```
+
+Both `node_points` and `band` use a base-10 y axis with decade ticks. Values, interval endpoints,
+band middle values and fixed `vmin`/`vmax` limits must be positive and finite; an invalid
+measurement raises an error naming its node or time. The default scale remains linear.
+
 ## Genomes
 
 The same grammar, for genome maps. Plot a genome as a line or a ring, colour genes by family or
