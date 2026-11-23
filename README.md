@@ -112,6 +112,21 @@ fig = (ph.trees.plot(tree, layout="radial")
 Both options also work with `labels={group: text}` and on unrooted rings. The defaults still name
 every run, including single tips.
 
+To show groups crossing one cut line, give their highlights the same starting depth. This also
+gives a one-tip group a box with a visible width:
+
+```python
+fig = (ph.trees.plot(tree, stem=False)
+       + ph.trees.highlight_clade("A", start=0.5)
+       + ph.trees.highlight_clade("bc", start=0.5)
+       + ph.trees.time_marker(0.5, label="cut"))
+```
+
+`start` uses the `time_marker` scale. It sets the depth edge on rectangular and diagonal trees
+(including turned trees), or the exact inner radius on radial trees after subtracting the root
+stem. Omit it to start at each clade's own node. `fig.clade_box(..., start=0.5)` supplies the matching
+pixel box for zoom connectors. Unrooted trees have no depth axis and reject this option.
+
 ## Genomes
 
 The same grammar, for genome maps. Plot a genome as a line or a ring, colour genes by family or
