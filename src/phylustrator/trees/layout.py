@@ -261,7 +261,10 @@ def _leaf_counts(tree: Tree) -> dict[Node, int]:
 
 
 #: How many rounds of equal-daylight are run when it is simply asked for. Each round sweeps every
-#: internal node; past about this many the picture stops changing in any way a reader would see.
+#: internal node. Enough for a tree of a few dozen tips, which stops changing in any way a reader
+#: would see; a few hundred tips are still settling, and ask for more rounds by hand. Measured on
+#: random trees: at 250 tips the widest empty wedge is 13 degrees after five rounds and 9 after
+#: forty, for 0.2 s against 1.2 s.
 _DAYLIGHT_PASSES = 5
 
 #: A round that moves every subtree less than this, in radians, has converged.
@@ -294,22 +297,33 @@ def _beyond(near: dict, node: Node, through: Node) -> list:
     return out
 
 
-def _arc(angles: list[float]) -> tuple[float, float]:
-    """The smallest arc holding every angle, as ``(start, width)`` going anticlockwise.
+def _sectors(by_side: list[list[float]]) -> list[tuple[int, float, float]] | None:
+    """The arc each subtree covers as seen from one node, as ``(subtree, start, width)`` in
+    anticlockwise order — or ``None`` when the subtrees do not sit in arcs of their own.
 
-    Found as the complement of the widest empty gap, since a set of angles has no least and no
-    greatest — a subtree straddling the far side of zero would otherwise measure as nearly the
-    whole circle."""
-    if len(angles) == 1:
-        return angles[0], 0.0
-    ordered = sorted(angles)
-    widest, after = 0.0, 0
-    for i, here in enumerate(ordered):
-        nxt = ordered[(i + 1) % len(ordered)]
-        gap = (nxt - here) % (2 * math.pi)
-        if gap > widest:
-            widest, after = gap, (i + 1) % len(ordered)
-    return ordered[after], 2 * math.pi - widest
+    Measured from every subtree at once, never one at a time. One subtree's angles say nothing
+    about where it ends: a subtree wrapping most of the way round the node has gaps of its own, and
+    the one that is the daylight — the gap its siblings sit in — is not always the widest of them.
+    Read alone it would hand back an arc with its own siblings inside it, and the turn that follows
+    would swing them clear across the drawing. Read together, the siblings say which gap is which.
+
+    So the points are sorted by angle and each subtree is a run of them. In a drawing with no
+    crossings every subtree is one unbroken run. Where one is split — a short branch nestling in
+    the angular shadow of a distant subtree, which crosses nothing — there is no arc to speak of,
+    and ``None`` says so rather than inventing one."""
+    marks = sorted((angle, side) for side, angles in enumerate(by_side) for angle in angles)
+    total = len(marks)
+    opens = [k for k in range(total) if marks[k][1] != marks[k - 1][1]]
+    if len(opens) != len(by_side):            # a subtree in two pieces: the runs interleave
+        return None
+    out = []
+    for k in opens:
+        side = marks[k][1]
+        last = k
+        while marks[(last + 1) % total][1] == side:
+            last = (last + 1) % total
+        out.append((side, marks[k][0], (marks[last][0] - marks[k][0]) % (2 * math.pi)))
+    return out
 
 
 def _equal_daylight(tree: Tree, coords: dict, passes: int) -> None:
@@ -322,7 +336,11 @@ def _equal_daylight(tree: Tree, coords: dict, passes: int) -> None:
     turns them until the daylight between them is shared equally.
 
     The first subtree of each node is left where it is, so the turning spreads the tree rather than
-    spinning it. Every node is swept each pass, and the passes stop early once nothing moves."""
+    spinning it. Every node is swept each pass, and the passes stop early once nothing moves.
+
+    A node whose subtrees do not sit in arcs of their own is left alone: see :func:`_sectors`.
+    There is no daylight to share out there, and turning on a guess is what drew one branch across
+    another on every tree past about fifty tips (#116)."""
     near = _neighbours(tree)
     nodes = [n for n in tree.walk() if len(near[n]) >= 3]
     # which nodes hang off each edge never changes — only where they are does — so the walk that
@@ -332,26 +350,22 @@ def _equal_daylight(tree: Tree, coords: dict, passes: int) -> None:
         moved = 0.0
         for node in nodes:
             vx, vy = coords[node]
-            groups = []
-            for side in near[node]:
-                points = beyond[(node, side)]
-                angles = [math.atan2(coords[p][1] - vy, coords[p][0] - vx) for p in points]
-                start, width = _arc(angles)
-                groups.append((start, width, points))
-            if len(groups) < 3:
+            sides = near[node]
+            sectors = _sectors([[math.atan2(coords[p][1] - vy, coords[p][0] - vx)
+                                 for p in beyond[(node, side)]] for side in sides])
+            if sectors is None or len(sectors) < 3:
                 continue
-            daylight = 2 * math.pi - sum(w for _, w, _ in groups)
+            daylight = 2 * math.pi - sum(w for _, _, w in sectors)
             if daylight <= 0.0:                     # already crowded; turning cannot help
                 continue
-            share = daylight / len(groups)
-            groups.sort(key=lambda g: g[0])
-            cursor = groups[0][0]
-            for start, width, points in groups:
+            share = daylight / len(sectors)
+            cursor = sectors[0][1]                  # the arcs come back in anticlockwise order
+            for side, start, width in sectors:
                 turn = (cursor - start + math.pi) % (2 * math.pi) - math.pi
                 if abs(turn) > 1e-12:
                     moved = max(moved, abs(turn))
                     cos, sin = math.cos(turn), math.sin(turn)
-                    for point in points:
+                    for point in beyond[(node, sides[side])]:
                         dx, dy = coords[point][0] - vx, coords[point][1] - vy
                         coords[point] = (vx + dx * cos - dy * sin, vy + dx * sin + dy * cos)
                 cursor += width + share
@@ -370,10 +384,13 @@ def unrooted(tree: Tree, *, stem: bool = False, cladogram: bool = False,
     that wedge is no longer where the subtree sits, so a tree with a long backbone bends into a
     half circle and leaves one side of the picture empty. Equal-daylight looks at each internal
     node in turn and turns its subtrees until the gaps between them are equal. Pass a number for
-    that many rounds instead of the usual five; they stop early once nothing moves.
+    that many rounds instead of the usual five; they stop early once nothing moves. A few hundred
+    tips are still settling after five, so a large tree is worth asking more of — on a random
+    250-tip tree the widest empty wedge goes from 13 degrees to 9 between five rounds and forty.
 
-    It costs a sweep of every subtree of every node per round: measured at 0.1 s for 200 tips,
-    0.4 s for 400 and 2.5 s for 1000, which is why it is asked for rather than always done."""
+    Like equal-angle, it never draws one branch across another. It costs a sweep of every subtree
+    of every node per round: measured at 0.13 s for 200 tips, 0.45 s for 400 and 3.4 s for 1000,
+    which is why it is asked for rather than always done."""
     counts = _leaf_counts(tree)
     coords: dict[Node, tuple[float, float]] = {}
 

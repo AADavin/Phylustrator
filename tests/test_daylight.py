@@ -8,13 +8,15 @@ internal node in turn and turns its subtrees until the gaps between them are equ
 
 from __future__ import annotations
 
+import itertools
 import math
+import random
 
 import pytest
 
 from phylustrator import Style
 from phylustrator.trees import loads, plot
-from phylustrator.trees.layout import _arc, unrooted
+from phylustrator.trees.layout import _sectors, unrooted
 
 
 def _ladder(k=12):
@@ -40,27 +42,121 @@ def _shape(layout, tree):
     return min(w, h) / max(w, h), math.degrees(max(gaps))
 
 
-# --- the arc of a subtree -------------------------------------------------------------------------
+# --- the arc each subtree covers (issue #116) ------------------------------------------------------
 
 
-def test_one_point_covers_no_arc():
-    assert _arc([0.3]) == (0.3, 0.0)
+def _widths(sectors):
+    return {side: round(width, 6) for side, _, width in sectors}
 
 
-def test_an_arc_is_the_complement_of_the_widest_gap():
-    angles = [0.0, 0.1, 0.2]
-    start, width = _arc(angles)
-    assert start == pytest.approx(0.0)
-    assert width == pytest.approx(0.2)
+def test_each_subtree_gets_the_arc_its_own_points_span():
+    sectors = _sectors([[0.0, 0.1, 0.2], [1.0, 1.3], [3.0]])
+    assert _widths(sectors) == {0: 0.2, 1: 0.3, 2: 0.0}
+
+
+def test_the_arcs_come_back_anticlockwise_in_their_own_order():
+    """The turn that follows walks them in order, so a sort afterwards would be a second guess."""
+    sectors = _sectors([[3.0], [0.0, 0.2], [1.0, 1.3]])
+    assert [side for side, _, _ in sectors] == [1, 2, 0]
+    assert [round(start, 6) for _, start, _ in sectors] == [0.0, 1.0, 3.0]
 
 
 def test_an_arc_across_the_far_side_of_zero_is_not_the_whole_circle():
     """A set of angles has no least and no greatest. Measured as max minus min, a subtree sitting
-    either side of zero would come out as nearly the whole circle and never be moved."""
-    angles = [-0.1, 0.0, 0.1]
-    start, width = _arc(angles)
-    assert width == pytest.approx(0.2)
-    assert start == pytest.approx(-0.1)
+    either side of the cut would come out as nearly the whole circle and never be moved."""
+    sectors = _sectors([[3.0, -3.0], [0.0], [1.5]])
+    across = next(w for side, _, w in sectors if side == 0)
+    assert across == pytest.approx(2 * math.pi - 6.0), "the short way round, not the long one"
+
+
+def test_a_subtree_wrapping_round_the_node_is_measured_by_its_siblings():
+    """The bug in #116. A subtree spread most of the way round a node has gaps of its own, and the
+    widest of them is not always the daylight. Read alone it hands back an arc with its siblings
+    inside it, and the turn that follows swings them clear across the drawing."""
+    wrapped = [-3.0, -2.0, -1.0, 2.0, 3.0]          # its own widest gap is 1.0 to 2.0
+    sectors = _sectors([wrapped, [1.2], [1.5]])
+    arc = next((start, w) for side, start, w in sectors if side == 0)
+    assert arc[0] == pytest.approx(2.0), "it starts after the gap its siblings sit in"
+    assert arc[1] == pytest.approx(2 * math.pi - 3.0), "round through the far side to -1.0"
+    for side in (1, 2):
+        start = next(st for sd, st, _ in sectors if sd == side)
+        assert not (arc[0] <= start <= arc[0] + arc[1]), "a sibling is not inside it"
+
+
+def test_interleaved_subtrees_have_no_arcs_and_say_so():
+    """A short branch can nestle in the angular shadow of a distant subtree and cross nothing.
+    There is no daylight to share out there, so the node is left alone rather than guessed at."""
+    assert _sectors([[0.0, 1.0], [0.5], [2.0]]) is None
+
+
+def test_one_point_each_is_three_arcs_of_no_width():
+    assert _widths(_sectors([[0.0], [1.0], [2.0]])) == {0: 0.0, 1: 0.0, 2: 0.0}
+
+
+# --- the drawing stays planar ---------------------------------------------------------------------
+
+
+def _grown(tips, seed):
+    """A random unrooted topology: a three-way star, then a leaf split in two, over and over.
+    The top node has three children, so the tree is genuinely unrooted."""
+    rng = random.Random(seed)
+    kids = {0: [], 1: [], 2: []}
+    length = {0: 1.0, 1: 1.0, 2: 1.0}
+    leaves, nxt = [0, 1, 2], 3
+    while len(leaves) < tips:
+        old = leaves.pop(rng.randrange(len(leaves)))
+        for _ in range(2):
+            kids[old].append(nxt)
+            kids[nxt], length[nxt] = [], rng.uniform(0.05, 1.0)
+            leaves.append(nxt)
+            nxt += 1
+
+    def write(node):
+        if not kids[node]:
+            return f"t{node}:{length[node]:.4f}"
+        return "(" + ",".join(write(k) for k in kids[node]) + f"):{length[node]:.4f}"
+
+    return loads("(" + ",".join(write(k) for k in (0, 1, 2)) + ");")
+
+
+def _side(p, q, r):
+    return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+
+def _crossings(tree, layout):
+    """Branch pairs that cross away from their ends. Pairs sharing a node — every parent with its
+    child, every pair of siblings — meet rather than cross and are left out."""
+    branches = [(layout.coords[n.parent], layout.coords[n], n.parent, n)
+                for n in tree.walk() if n.parent is not None]
+    found = 0
+    for (p1, p2, pa, pb), (q1, q2, qa, qb) in itertools.combinations(branches, 2):
+        if {pa, pb} & {qa, qb}:
+            continue
+        if ((_side(q1, q2, p1) > 0) != (_side(q1, q2, p2) > 0)
+                and (_side(p1, p2, q1) > 0) != (_side(p1, p2, q2) > 0)):
+            found += 1
+    return found
+
+
+@pytest.mark.parametrize("tips,seed", [(40, 1), (120, 1), (120, 2), (250, 1)])
+def test_no_branch_crosses_another(tips, seed):
+    """Equal-daylight is a planar embedding: a crossing is a wrong drawing, not an ugly one.
+    Before #116 was fixed, the three larger trees here drew 5, 2 and 46 crossing pairs."""
+    tree = _grown(tips, seed)
+    assert _crossings(tree, unrooted(tree, daylight=True)) == 0
+
+
+def test_equal_angle_was_planar_to_begin_with():
+    """So the crossings came from the refinement and from nothing else."""
+    tree = _grown(120, 1)
+    assert _crossings(tree, unrooted(tree)) == 0
+
+
+def test_more_rounds_never_break_it():
+    """Asking for more used to make it worse. They are safe now, and a large tree wants them."""
+    tree = _grown(120, 1)
+    for rounds in (1, 5, 20):
+        assert _crossings(tree, unrooted(tree, daylight=rounds)) == 0
 
 
 # --- what it does to the picture --------------------------------------------------------------
