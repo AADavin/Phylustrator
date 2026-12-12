@@ -107,10 +107,18 @@ def below(tree, panel, *, panel_height: float = 200.0, gap: float = 18.0, axis: 
     if len(panels) > 1:
         if not all(isinstance(item, _TimePanel) for item in panels):
             raise TypeError("below(): a shared y axis needs time panels such as node_points or band")
+        # One axis is one scale. A log panel and a linear one side by side would put their points
+        # at heights read off two different rules, under the single axis the first panel draws.
+        logs = {bool(item.log) for item in panels}
+        if len(logs) > 1:
+            raise ValueError("below(): one y axis cannot be logarithmic for some panels and linear "
+                             "for others — their points would be placed on different scales under "
+                             "the one axis that is drawn. Give every panel the same log= setting.")
         ranges = [item.r_range() for item in panels]
         low, high = min(r[0] for r in ranges), max(r[1] for r in ranges)
-        limits = (low, high, _round_step(high - low, panels[0].ticks))
-        panels = [item._on_axis(limits, show=i == 0) for i, item in enumerate(panels)]
+        # a log axis steps in decades, so the shared step is the exponent's, not the value's
+        step = 1.0 if logs == {True} else _round_step(high - low, panels[0].ticks)
+        panels = [item._on_axis((low, high, step), show=i == 0) for i, item in enumerate(panels)]
     style = tree.style
     ts, ls = style.font_size * 0.85, style.font_size
     plot_bottom = style.height - style.margin_at("bottom")      # where the lowest tip sits in the tree alone

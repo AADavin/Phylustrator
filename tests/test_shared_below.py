@@ -78,3 +78,37 @@ def test_empty_series_and_mismatched_names_are_rejected():
     with pytest.raises(ValueError, match="labels"):
         below(figure(), [node_points({"r": 1})], labels=["one", "two"])
 
+def _axis_ticks(svg):
+    """The numbers written down the y axis, in the order they appear."""
+    return [element.text for element in elements(svg, "text")
+            if element.get("text-anchor") == "end"]
+
+
+def test_log_panels_sharing_an_axis_are_ticked_at_the_decades():
+    """The shared range is in values, but a log axis steps in decades.
+
+    The step the shared axis is given used to be a round step of the value range — 250 for a
+    range of 1 to 1000 — while the tick loop counts in exponents. One tick cleared the first
+    turn of the loop and the next was 250 decades away, so the axis came out with a single
+    number on it and nothing to read the points against."""
+    first = node_points({"r": 1.0, "x": 10.0}, log=True, label="Rate")
+    second = node_points({"y": 100.0, "d": 1000.0}, log=True, label="Rate")
+    svg = below(figure(), [first, second], axis=None, panel_height=180).as_svg()
+    assert _axis_ticks(svg) == ["1", "10", "100", "1000"]
+
+
+def test_a_log_panel_and_a_linear_one_cannot_share_one_axis():
+    """Two scales under one axis place their points by different rules, so this is refused.
+
+    It used to raise ``math domain error`` from inside the drawing, where the linear panel's
+    range reached zero and the log mapping took its logarithm."""
+    with pytest.raises(ValueError, match="logarithmic for some panels and linear"):
+        below(figure(), [node_points({"r": 1.0, "x": 10.0}, log=True),
+                         node_points({"y": 0.0, "d": 5.0})], axis=None).as_svg()
+
+
+def test_linear_panels_sharing_an_axis_still_step_by_the_value_range():
+    first = node_points({"r": 0.0, "x": 250.0}, label="Rate")
+    second = node_points({"y": 1000.0}, label="Rate")
+    svg = below(figure(), [first, second], axis=None, panel_height=180).as_svg()
+    assert _axis_ticks(svg) == ["0", "500", "1000"]      # a round step of the values
