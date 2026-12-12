@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `trees.plot(layout="unrooted", daylight=True)` no longer draws one branch across another. Equal-
+  daylight is a planar embedding, and past about fifty tips it was folding the tree over itself: 8
+  crossing pairs in 237 branches at 120 tips, 274 in 497 on a real 250-tip gene tree. The cause was
+  how a subtree's arc was measured. Each one was read on its own, as the complement of its own
+  widest gap — but a subtree wrapping most of the way round a node has gaps of its own, and the one
+  that is the daylight is not always the widest of them. When another gap grew past it, the arc came
+  back with the node's own siblings inside it, and the turn that followed swung them clear across
+  the drawing. The arcs are now measured from every subtree at a node at once: sorted by angle, each
+  subtree is a run of points, and the siblings say which gap is which. Where a subtree is split into
+  two runs — a short branch nestling in the angular shadow of a distant one, which crosses nothing —
+  there is no daylight to share out, and the node is left alone rather than guessed at. Asking for
+  more rounds is safe now, and worth it on a large tree: on a random 250-tip tree the widest empty
+  wedge goes from 13 degrees to 9 between five rounds and forty, where before more rounds only made
+  it worse. It costs about a third more time, 3.4 s against 2.5 s for one round of a thousand tips
+  (#116).
+
 ## [0.20.0] - 2026-11-19
 
 ### Added
