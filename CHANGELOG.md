@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-12
+
 ### Fixed
 - `trees.plot(layout="unrooted", daylight=True)` no longer draws one branch across another. Equal-
   daylight is a planar embedding, and past about fifty tips it was folding the tree over itself: 8
