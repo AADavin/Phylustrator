@@ -15,7 +15,8 @@ _OUTWARD = {"right": (1.0, 0.0), "left": (-1.0, 0.0), "down": (0.0, 1.0), "up": 
 def tip_track(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
               size: float = 11.0, offset: float = 8.0, shape: str = "square",
               stroke: str = "white", stroke_width: float = 0.5,
-              label: str = "", label_angle: float = -90.0, label_size: float | None = None):
+              label: str = "", label_angle: float = -90.0, label_size: float | None = None,
+              label_at: float | None = None):
     """A coloured chip at each tip, coloured by ``values`` the same way ``color_branches`` colours
     branches (so the two share a scale). Also records the scale, so a ``colorbar``/``legend`` can
     follow even without ``color_branches``. ``shape`` is any glyph
@@ -25,14 +26,26 @@ def tip_track(values, *, cmap: Colormap = "viridis", palette: dict | None = None
     figure; an ink outline (``stroke="#1a1a1a"``) is what a black-and-white presence/absence column
     needs, where the absent chip is white and would otherwise vanish into the page.
 
-    ``label`` names the column, written above its top chip: three tracks at three ``offset`` values
-    are three columns a reader cannot otherwise tell apart. It is turned upright by default
-    (``label_angle=-90``), because a column is about one chip wide and a horizontal header runs over
-    its neighbour at once; ``label_angle=0`` writes it flat and centred, for a column standing alone.
-    ``label_size`` sets its font (default the style's). Above a **ragged** set of chips — a tree
-    that is not ultrametric — the header goes over the rightmost one, so a column gets one header
-    rather than a staircase. Rectangular layouts only: a radial tree has no "above the column", so
-    the header is dropped with a warning and the chips are drawn as usual. Returns a layer."""
+    ``label`` names the track: three tracks at three ``offset`` values are three columns, or three
+    rings, that a reader cannot otherwise tell apart. It is turned to run **along** the track by
+    default (``label_angle=-90``), because a track is about one chip wide and a header written
+    across it runs over its neighbour at once; ``label_angle=0`` writes it flat, for a track
+    standing alone. ``label_size`` sets its font (default the style's). Past a **ragged** set of
+    chips — a tree that is not ultrametric — the header goes beyond the furthest one, so a track
+    gets one header rather than a staircase.
+
+    **Round layouts.** On a radial or unrooted tree the header is written just outside its own ring
+    and runs round with it, which is what concentric tracks need: one ring per trait, read from the
+    inside out, each named at its own radius (#115). On a radial tree it goes in the **seam** — the
+    wedge ``plot(layout="radial")`` leaves empty between the last tip and the first — and runs on
+    into it, away from the tips; an unrooted tree has no seam, so there it takes the widest gap the
+    tips happen to leave. ``label_at`` puts it at a given angle instead, in degrees anticlockwise
+    from 3 o'clock. The seam is a fixed ten degrees, which is 30 to 85 px across the usual page
+    sizes, and a header longer than that runs over the tips past it and says so: move it with
+    ``label_at``, shorten it, or draw the figure larger.
+
+    A tree that grows **down** the page has no column to head: its chips are a row, and the header
+    is dropped with a warning. Returns a layer."""
 
     def layer(canvas, tree, layout, style):
         colors, scale = map_values(values, cmap=cmap, palette=palette)
@@ -59,20 +72,94 @@ def tip_track(values, *, cmap: Colormap = "viridis", palette: dict | None = None
             canvas.claim_box(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2)
             chips.append((cx, cy))
         if label and chips:
-            _header(canvas, style, chips, label, label_angle, label_size, size, layout)
+            where = (cx0, cy0) if layout.kind in _ROUND else None
+            _header(canvas, style, chips, label, label_angle, label_size, size, layout,
+                    where, label_at)
 
     return layer
 
 
-def _header(canvas, style, chips, label, angle, fsize, chip, layout) -> None:
-    """The column's name, above its top chip."""
-    if layout.kind not in ("rectangular", "diagonal") or not layout.grows_along_x:
-        why = ("fans the chips around the tree" if layout.kind in ("radial", "unrooted")
-               else "runs down the page, so its chips are a row and not a column")
-        warnings.warn(f"tip_track: the label {label!r} was dropped — a {layout.kind} "
-                      f"{layout.orientation} layout {why}. The chips are drawn.", stacklevel=2)
-        return
+def _gaps(spots: list[float]) -> list[tuple[float, float, int, int]]:
+    """Every empty wedge between neighbouring chips, as ``(start, width, from, to)`` — the two
+    being each chip's place in the tree's own tip order, which is what names the seam."""
+    order = sorted(range(len(spots)), key=lambda i: spots[i])
+    out = []
+    for a, b in zip(order, order[1:] + order[:1]):
+        out.append((spots[a], (spots[b] - spots[a]) % (2 * math.pi), a, b))
+    return out
+
+
+def _gap(spots: list[float], kind: str) -> tuple[float, float]:
+    """The empty wedge the header is written into, as ``(start, width)`` in radians.
+
+    A radial tree keeps a **seam** — ``plot(layout="radial")`` spreads the tips over 0 to 350
+    degrees and leaves the last ten empty — so the header goes there, between the last tip and the
+    first. Not the widest wedge: on a tree of a few dozen tips or fewer every gap between
+    neighbours is wider than the seam, and they are all the same width, so the widest one is
+    whichever the sort happened to put first and the header would jump on adding a tip. The seam is
+    the same wedge whatever the tree.
+
+    An unrooted tree has no seam — nothing orders its tips around the circle — so there the widest
+    wedge it is, which is the only empty room such a tree can promise."""
+    gaps = _gaps(spots)
+    last = len(spots) - 1
+    if kind == "radial":
+        seam = [g for g in gaps if {g[2], g[3]} == {0, last}]
+        if seam:
+            return seam[0][0], seam[0][1]
+    widest = max(gaps, key=lambda g: g[1])
+    return widest[0], widest[1]
+
+
+def _ring_header(canvas, style, chips, label, angle, fs, chip, centre, at, kind) -> None:
+    """The ring's name, just outside its furthest chip and running round with it."""
+    cx0, cy0 = centre
+    spots = [math.atan2(cy - cy0, cx - cx0) % (2 * math.pi) for cx, cy in chips]
+    radius = max(math.hypot(cx - cx0, cy - cy0) for cx, cy in chips) + chip / 2 + 4
+    wide = text_width(label, family=style.font_family, size=fs)
+    if at is not None:
+        theta = math.radians(at)
+    else:
+        # past the chip the wedge starts at, by that chip's own half-width, so the header clears it
+        start, gap = _gap(spots, kind)
+        clear = math.atan2(chip / 2 + 3, radius)
+        theta = start + clear
+        over = wide / radius - (gap - clear)        # how far it runs on past the wedge, in radians
+        if over > 0 and len(spots) > 2:
+            room = round((gap - clear) * radius)
+            warnings.warn(
+                f"tip_track: the name {label!r} is {round(wide)} px long and the gap it is "
+                f"written in holds {room} px, so it runs {round(over * radius)} px over the chips "
+                f"past it. Put the name somewhere emptier with label_at=…, write a shorter one, "
+                f"or draw the figure larger: the gap is a fixed ten degrees of a radial tree, so "
+                f"a wider page is a wider gap.", stacklevel=2)
+    x, y = cx0 + radius * math.cos(theta), cy0 + radius * math.sin(theta)
+    if angle == 0:                      # flat, so it has to grow away from the tree to be read
+        anchor, turn = ("start" if math.cos(theta) >= 0 else "end"), 0.0
+    else:
+        # along the ring, anticlockwise into the gap — away from the chips, as the column's own
+        # header runs away from its chips. Turned past upright it is anchored at the other end
+        # instead, so it covers the same stretch of ring and still reads left to right.
+        turn = math.degrees(theta) + 90.0
+        turn = (turn + 180.0) % 360.0 - 180.0
+        anchor = "start"
+        if turn > 90.0 or turn < -90.0:
+            anchor, turn = "end", (turn + 360.0) % 360.0 - 180.0
+    canvas.raw_text(x, y, label, anchor=anchor, size=fs, rotate=turn)
+    canvas.claim_text(x, y, wide, fs, anchor=anchor, rotate=turn)
+
+
+def _header(canvas, style, chips, label, angle, fsize, chip, layout, centre, at) -> None:
+    """The track's name, past its furthest chip."""
     fs = fsize if fsize is not None else style.font_size
+    if centre is not None:
+        _ring_header(canvas, style, chips, label, angle, fs, chip, centre, at, layout.kind)
+        return
+    if not layout.grows_along_x:
+        warnings.warn(f"tip_track: the label {label!r} was dropped — a {layout.kind} "
+                      f"{layout.orientation} layout runs down the page, so its chips are a row "
+                      f"and not a column. The chips are drawn.", stacklevel=2)
+        return
     x = max(cx for cx, _ in chips)       # the rightmost chip: a ragged column still gets one header
     y = min(cy for _, cy in chips) - chip / 2 - 4
     # turned upright, the text has to run away from the chips, so it is anchored at its start and

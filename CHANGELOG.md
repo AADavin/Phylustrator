@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `tip_track(label=…)` names its ring on a **radial** or **unrooted** tree, where it used to be
+  thrown away with a warning. Concentric tracks are one of the main reasons to draw a radial tree,
+  and two or more unnamed rings cannot be told apart from the figure itself; a key names the
+  colours, not the rings. The name is written just outside its own ring and runs round with it, so
+  the rings read from the inside out, each named at its own radius. On a radial tree it goes in the
+  **seam**, the wedge the layout leaves empty between the last tip and the first — not the widest
+  gap, which on a small tree is whichever the sort happened to put first and would jump on adding a
+  tip. An unrooted tree has no seam, so there it takes the widest gap. `label_at` puts it at a
+  given angle instead, in degrees anticlockwise from 3 o'clock, and `label_angle=0` writes it flat.
+  The seam is a fixed ten degrees, which is 30 to 85 px across the usual page sizes: a name longer
+  than that runs over the chips past it and now says so, with the room it had and the room it
+  needed. A tree that grows **down** the page still has no column to head, and still says so (#115).
+
 ### Fixed
 - A key, note or scale bar placed **outside** the panel comes out in the same place whichever order
   the layers were added in. `legend(loc="below")` added before `time_axis()` was drawn on top of
