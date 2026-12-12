@@ -1022,14 +1022,24 @@ def test_a_track_with_no_label_writes_nothing_new():
     assert "truth" not in base
 
 
-def test_a_radial_track_says_the_header_was_dropped():
-    """A radial layout fans the chips around the tree, so there is no column to head."""
+def test_a_radial_track_is_named_too():
+    """It used to be dropped with a warning, which left concentric rings unidentifiable (#115)."""
     fig = (plot(loads(_TRACK_NWK), layout="radial")
            + tip_track(_TRACK_COLUMNS["truth"], palette=_TRACK_PALETTE, label="truth"))
-    with pytest.warns(UserWarning, match="radial"):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
         svg = fig.as_svg()
-    assert "truth" not in svg
+    assert ">truth</text>" in svg
     assert svg.count("<rect") >= 4, "the chips are still drawn"
+
+
+def test_a_track_on_a_tree_that_grows_down_the_page_still_has_no_column_to_head():
+    """Its chips are a row, so a header over them heads nothing."""
+    fig = (plot(loads(_TRACK_NWK), orientation="down")
+           + tip_track(_TRACK_COLUMNS["truth"], palette=_TRACK_PALETTE, label="truth"))
+    with pytest.warns(UserWarning, match="down"):
+        svg = fig.as_svg()
+    assert ">truth</text>" not in svg
 
 
 # --- the events key shows the arrow that was drawn (issue #37) -----------------------------------
