@@ -7,6 +7,7 @@ import warnings
 import pytest
 
 from phylustrator import Style
+from phylustrator.render import text_width
 from phylustrator.trees import (
     branch_events,
     color_branches,
@@ -1187,6 +1188,64 @@ def test_two_blocks_below_stack_instead_of_landing_on_each_other():
     key = max(y for _, y, text in _texts(svg) if text == "clade two")
     said = min(y for _, y, text in _texts(svg) if text == "ALE, relaxed clock")
     assert said > key, "the note stacks under the key, in the order they were added"
+
+
+def test_the_order_the_blocks_were_added_in_does_not_move_them():
+    """#113: a key placed below, added before the time axis, used to land on the axis's own
+    numbers. The axis belongs to the panel and cannot move, so the blocks outside it are drawn
+    last — and the figure comes out the same either way round."""
+    style = Style(width=560, height=440, margin=40, margin_bottom=140)
+    axis_first = _outside_figure(style, time_axis("time"), legend("clade", loc="below")).as_svg()
+    key_first = _outside_figure(style, legend("clade", loc="below"), time_axis("time")).as_svg()
+    assert key_first == axis_first
+
+
+def test_a_key_below_added_first_still_clears_the_axis():
+    """The figure from the issue, with its own default margin: the swatches used to sit beside the
+    tick numbers and the second entry on the word the axis is labelled with."""
+    tree = loads("((A:1,B:1)n:1,C:2)r;")
+    svg = (plot(tree)
+           + color_branches({"A": "x", "B": "y", "C": "x", "n": "y", "r": "x"})
+           + legend(loc="below") + time_axis("steps")).as_svg()
+    axis = max(y for _, y, text in _texts(svg) if text in {"steps", "0", "1", "2"})
+    key = min(y for _, y, text in _texts(svg) if text in {"x", "y"})
+    assert key > axis, "the key goes under the axis and its numbers, not on them"
+
+
+def test_a_key_on_the_right_added_first_still_clears_the_tip_labels():
+    style = Style(width=640, height=360, margin=40, margin_right=170)
+    figure = (plot(loads(_OUT_NWK), style=style)
+              + color_branches(_OUT_KINDS, palette=_OUT_PALETTE)
+              + legend("clade", loc="right")          # before the names, which is the broken order
+              + tip_labels())
+    svg = figure.as_svg()
+    # the key's leftmost ink is its first swatch, not its first word; and a name's rightmost ink is
+    # its end, not the tip it is anchored at. Measured at the anchors, a key sitting on the names
+    # still looks clear of them.
+    swatches = [float(m.group(1)) for m in
+                re.finditer(r'<rect x="([-\d.]+)"[^>]*fill="#(?:D55E00|0072B2)"', svg)]
+    ends = [x + text_width(text, family="Helvetica", size=style.font_size)
+            for x, _, text in _texts(svg) if text in set("ABCDEFGH")]
+    assert swatches and max(ends) < min(swatches), "the key starts past the longest tip label"
+
+
+def test_a_scale_bar_below_added_first_clears_the_axis_too():
+    """Every block that can go outside the panel is drawn last, not the key alone."""
+    style = Style(width=560, height=440, margin=40, margin_bottom=140)
+    svg = _outside_figure(style, scale_bar(1.0, "1 subst/site", loc="below"),
+                          time_axis("time")).as_svg()
+    axis = max(y for _, y, text in _texts(svg) if text == "time")
+    bar = min(y for _, y, text in _texts(svg) if text == "1 subst/site")
+    assert bar > axis
+
+
+def test_blocks_outside_the_panel_are_the_ones_that_move():
+    """A corner block paints a backdrop over the tree, so when it is drawn still decides what it
+    covers. Only the blocks with nothing under them are reordered."""
+    assert getattr(legend("k", loc="below"), "outside", False) is True
+    assert getattr(note("n", loc="right"), "outside", False) is True
+    assert getattr(legend("k", loc="top-left"), "outside", False) is False
+    assert getattr(tip_labels(), "outside", False) is False
 
 
 def test_an_outside_key_never_warns_about_covering_a_branch():

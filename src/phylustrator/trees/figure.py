@@ -253,7 +253,13 @@ class Figure:
         canvas.dashed = self.dashed
         if self.skeleton:
             _draw_skeleton(canvas, self.tree, layout, style, self.dashed)
-        for layer in self.layers:
+        # A block placed outside the panel — a key, a note, a scale bar — stacks past whatever is
+        # already in that margin, and it can only count what has been drawn before it. So those go
+        # last, after the tip names, the chips and the time axis have taken their room. Added
+        # before the axis, a key placed below used to land on the axis's own numbers (#113). The
+        # order they were added in still decides how they stack against each other.
+        outside = [layer for layer in self.layers if getattr(layer, "outside", False)]
+        for layer in [lr for lr in self.layers if not getattr(lr, "outside", False)] + outside:
             layer(canvas, self.tree, layout, style)
         # last, so nothing drawn on the tree covers it: a figure that cut a branch has to say so
         draw_break_marks(canvas, self.tree, layout, style)
