@@ -100,6 +100,18 @@ ph.below(fig, ph.trees.time_points(measured, line=True, label="Rate"))
 uncertainty intervals of `node_points`; its `colors` and `intervals` mappings are keyed by time.
 For a line without visible markers, pass `line=True, size=0`.
 
+For a circular tree with groups split into several runs, name each group once at the centre of its
+largest run:
+
+```python
+fig = (ph.trees.plot(tree, layout="radial")
+       + ph.trees.ring(groups, labels=True, label_once=True, min_run=2))
+```
+
+`min_run` hides labels on runs with fewer than that many tips, while keeping all coloured sectors.
+Both options also work with `labels={group: text}` and on unrooted rings. The defaults still name
+every run, including single tips.
+
 ## Genomes
 
 The same grammar, for genome maps. Plot a genome as a line or a ring, colour genes by family or
