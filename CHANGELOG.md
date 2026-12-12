@@ -5,6 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `Tree.prune(keep=…)` returns a new tree holding only the named leaves, in their original order.
+  A node left with one child collapses into it and the two branch lengths add up, so every
+  origin-to-tip distance survives; if the root collapses, its stem is carried into the new root.
+  Surviving names are kept and the tree it was asked of is untouched (#100).
+- `tip_bars(values)` draws proportional bars beside the tips of a rectangular tree on one shared
+  numeric scale, with grid ticks and an axis label. Added after `tip_labels`, the bars start beyond
+  the names rather than on them (#103).
+- `time_points(values)` is a panel keyed by time rather than by node name, so a measurement with no
+  node of its own can still go under the tree. It takes `NodePoints`'s options, and `line=True,
+  size=0` draws the series as a line alone (#87).
+- `log=True` on `node_points` and `band` spaces a panel's values by their base-10 logarithm and
+  ticks it at the decades. Values, interval ends and fixed limits have to be positive and finite,
+  and an offending measurement is named in the error (#86).
+- `below(tree, [panel, panel, …])` overlays several time panels on one y axis, whose range is the
+  union of theirs. The first panel draws the axis and gives the label; `labels=` names the series in
+  a colour key under the time axis. The panels handed in are copied, not changed (#85).
+- `highlight_clade(start=…)` begins a clade's box or wedge at an exact depth instead of its own
+  crown, so groups that cross one cut line can be shown against it, and a one-tip group gets a box
+  with a visible width. `Figure.clade_box(start=…)` gives the matching pixel box for a zoom
+  connector. An unrooted tree has no depth axis and refuses it (#102).
+- `ring(label_once=True)` names each value once, at the middle of its largest run, instead of once
+  per run; `min_run=` leaves the name off runs shorter than that many tips without touching their
+  coloured sectors (#101).
+
+### Fixed
+- A shared y axis under `below()` is one scale. Two logarithmic panels sharing it were given a step
+  rounded off the value range while the tick loop counts in exponents, so a range of 1 to 1000 got
+  a step of 250 decades and the axis came out with a single number on it; it steps in decades now.
+  Mixing a logarithmic panel with a linear one raised `math domain error` from inside the drawing,
+  where the linear range reached zero and the log mapping took its logarithm — it is refused now,
+  with a message saying that points under one axis have to be placed by one rule.
+
 ## [0.21.0] - 2026-12-12
 
 ### Added
