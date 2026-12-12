@@ -152,6 +152,18 @@ def _outside_box(canvas, style, loc: str, box_w: float, box_h: float, who: str) 
     return x, y
 
 
+def _outside(layer, loc: str):
+    """Mark a block that is placed **outside** the panel, and hand it back.
+
+    The figure draws these last. A block outside the panel stacks past whatever is already in that
+    margin, and it can only count what has been drawn before it: a key placed below, added before
+    the time axis, used to land on the axis's own numbers. Nothing of theirs is inside the panel,
+    so drawing them after the tree changes where they sit and nothing else (#113)."""
+    if loc in _OUTSIDE:
+        layer.outside = True
+    return layer
+
+
 def _corner(loc: str, who: str) -> str:
     """Check a corner name at the point it is written. ``"top-centre"`` used to fall through the
     ``"left" in loc`` test and print as though it had been asked for on the right, which is worse
@@ -311,7 +323,7 @@ def legend(title: str = "", *, loc: str = "top-left", swatch: float | None = Non
             canvas.raw_text(x + sw + 8, y, str(label), anchor="start", size=fs)
             y += fs * 1.6
 
-    return layer
+    return _outside(layer, loc)
 
 
 def time_marker(*times, color: str = "#444444", width: float = 1.5, dash: bool = True,
@@ -379,7 +391,7 @@ def note(text: str, *, loc: str = "top-left", size: float | None = None,
         canvas.raw_text(x, y, text, anchor=anchor, size=fs,
                         color=color or style.label_color, weight=weight)
 
-    return layer
+    return _outside(layer, loc)
 
 
 def title(text: str, *, size: float | None = None, dy: float = 0.0, color: str | None = None,
@@ -437,7 +449,7 @@ def scale_bar(length: float | None = None, label: str | None = None, *, loc: str
         canvas.raw_line(x0, y, x1, y, "#333333", 1.6)
         canvas.raw_text((x0 + x1) / 2, y - 8, text, anchor="middle", size=fs)
 
-    return layer
+    return _outside(layer, loc)
 
 
 def _round_nice(v: float) -> float:

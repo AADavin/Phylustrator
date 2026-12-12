@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A key, note or scale bar placed **outside** the panel comes out in the same place whichever order
+  the layers were added in. `legend(loc="below")` added before `time_axis()` was drawn on top of
+  the axis — the swatches beside the tick numbers, the second entry on the axis label — with
+  nothing said. A block outside the panel stacks past whatever is already in that margin, and it
+  can only count what has been drawn before it, so the axis it was added before had taken no room
+  yet. The axis belongs to the panel and cannot move down to meet it, so those blocks are now drawn
+  last instead, after the tip names, the chips and the axis have taken theirs. Nothing of theirs is
+  inside the panel, so this changes where they sit and nothing else; two blocks below still stack in
+  the order they were added. A key on the right added before `tip_labels()` was landing on the names
+  the same way, and is fixed with it. One side effect worth knowing: `legend(loc="below")` or
+  `loc="right"` added **before** the colouring layer now finds the scale and draws, where before it
+  drew nothing at all and said nothing. A key pinned to a corner is unchanged — it paints the page
+  colour behind itself, so when it is drawn still decides what it covers (#113).
+
 ## [0.20.1] - 2026-12-12
 
 ### Fixed
