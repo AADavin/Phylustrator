@@ -1,9 +1,15 @@
-"""Named groups of tips, shaded as fans and named in the margin — the family-tree figure.
+"""Named groups of tips, shaded as leaves and named in the margin — the gene family figure.
 
 A gene tree arrives with a table that says which tip belongs to which group, not with named
 nodes. :func:`clades` takes that table as it is, finds the stretch of tree each group occupies,
-shades it as a fan opening out from the group's own crown, and writes the group's name outside
-the tree with a leader line back to its fan.
+shades it as a leaf — a point at the group's crown, two straight sides, a round end past its
+outermost tips, a thin dark outline — and writes the group's name outside the tree with a leader
+line back to it.
+
+**Draw it on the equal-angle layout.** ``plot(tree, layout="unrooted")`` gives each subtree a slice
+of the circle in proportion to its tips, so a group comes out as a narrow broom pointing outward and
+its leaf holds its own branches and nobody else's. ``daylight=True`` spreads subtrees to even the
+gaps between them, which opens a group wide and lets leaves reach over their neighbours.
 
 **A group is a split, not a clade.** An unrooted tree read from a file still has a root, put
 wherever the program that wrote it left it — usually a trifurcation with no meaning. A group that
@@ -160,24 +166,6 @@ def _hull(points):
     return lower[:-1] + upper[:-1]
 
 
-def _rounded(hull, pad: float):
-    """The hull grown by ``pad`` all round, its corners turned into arcs."""
-    out = []
-    n = len(hull)
-    for i in range(n):
-        (x0, y0), (x1, y1), (x2, y2) = hull[i - 1], hull[i], hull[(i + 1) % n]
-        a_in = math.atan2(y1 - y0, x1 - x0) - math.pi / 2      # outward normal of the edge in
-        a_out = math.atan2(y2 - y1, x2 - x1) - math.pi / 2     # and of the edge out
-        turn = (a_out - a_in) % (2 * math.pi)
-        if turn > math.pi:                                     # the hull winds the other way
-            turn -= 2 * math.pi
-        steps = max(1, int(abs(turn) / math.radians(12)))
-        for k in range(steps + 1):
-            a = a_in + turn * k / steps
-            out.append((x1 + pad * math.cos(a), y1 + pad * math.sin(a)))
-    return out
-
-
 def _wedge(points, base):
     """``(start, extent)`` of the angles the points cover around ``base``: everything but the widest
     empty wedge."""
@@ -230,80 +218,134 @@ def _reach(start, away):
     return out
 
 
-def _clean(outline, probes) -> bool:
-    """No probe — another group's node or the middle of its branch — falls inside the outline."""
-    xs = [x for x, _ in outline]
-    ys = [y for _, y in outline]
-    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
-    return not any(x0 <= x <= x1 and y0 <= y <= y1 and _inside(x, y, outline) for x, y in probes)
-
-
-def _pieces(anchor, start, away, px, probes, pad: float, depth: int = 0) -> list:
-    """The outlines that together shade the part of a fan from ``anchor`` out through ``start``.
-
-    One rounded convex outline when it takes in nothing of another group's. When it would, the part
-    splits at ``start`` into the branch in from the anchor and one part per branch going out,
-    each tried the same way: a fan with a neighbour lying across its open side ends up hugging its
-    own branches there and stays round everywhere else."""
-    nodes = _reach(start, away)
-    pts = [px[id(n)] for n in nodes] + [anchor]
-    begin, extent = _wedge(pts, anchor)
-    if begin is not None and extent <= math.pi:
-        outline = _rounded(_hull(pts), pad)
-        if len(outline) >= 3 and _clean(outline, probes):
-            return [outline]
-    here = px[id(start)]
+def _cubic(p0, c1, c2, p3, steps: int = 10):
+    """Points along one cubic Bezier segment, the start left out."""
     out = []
-    if math.hypot(here[0] - anchor[0], here[1] - anchor[1]) > 0.5:
-        out.append(_rounded(_hull([anchor, here]), pad))
-    if start.is_leaf or depth > 200:
-        return out
-    for m in _neighbours(start):
-        if m is not away:
-            out += _pieces(here, m, start, px, probes, pad, depth + 1)
+    for k in range(1, steps + 1):
+        s = k / steps
+        m = 1 - s
+        out.append((m ** 3 * p0[0] + 3 * m * m * s * c1[0] + 3 * m * s * s * c2[0] + s ** 3 * p3[0],
+                    m ** 3 * p0[1] + 3 * m * m * s * c1[1] + 3 * m * s * s * c2[1] + s ** 3 * p3[1]))
     return out
 
 
-def _fan(tree, base, away, px, pad: float):
-    """A group's fan: its outlines, the angle it opens towards, and the point on its rim there."""
-    nodes = _reach(base, away)
-    inside = {id(n) for n in nodes}
-    probes = [px[id(n)] for n in tree.walk() if id(n) not in inside]
-    for n in tree.walk():                          # a long branch of another group's crosses a fan
-        if n.parent is not None and id(n) not in inside and id(n.parent) not in inside:
-            (xa, ya), (xb, yb) = px[id(n)], px[id(n.parent)]
-            probes.append(((xa + xb) / 2, (ya + yb) / 2))
-    origin = px[id(base)]
-    pieces = _pieces(origin, base, away, px, probes, pad)
-    begin, extent = _wedge([px[id(n)] for n in nodes if n is not base], origin)
-    if not pieces or begin is None:
-        return None, None, None
-    mid = begin + extent / 2
-    rims = [_rim(piece, origin, mid) for piece in pieces]
-    rim = max(rims, key=lambda r: math.hypot(r[0] - origin[0], r[1] - origin[1]))
-    return pieces, mid, rim
+def _through(ctrl):
+    """A centripetal Catmull-Rom curve through ``ctrl[1:-1]``, as cubic Bezier segments
+    ``(start, c1, c2, end)``; ``ctrl[0]`` and ``ctrl[-1]`` only set the end tangents. Centripetal —
+    each span weighted by the square root of its length — is the form that never loops or cusps
+    when the control points are unevenly spaced, as a hull's are."""
+    out = []
+    for i in range(1, len(ctrl) - 2):
+        p0, p1, p2, p3 = ctrl[i - 1], ctrl[i], ctrl[i + 1], ctrl[i + 2]
+        d1 = max(math.dist(p0, p1), 1e-6) ** 0.5
+        d2 = max(math.dist(p1, p2), 1e-6) ** 0.5
+        d3 = max(math.dist(p2, p3), 1e-6) ** 0.5
+        c1 = tuple((d1 * d1 * p2[k] - d2 * d2 * p0[k] + (2 * d1 * d1 + 3 * d1 * d2 + d2 * d2) * p1[k])
+                   / (3 * d1 * (d1 + d2)) for k in (0, 1))
+        c2 = tuple((d3 * d3 * p1[k] - d2 * d2 * p3[k] + (2 * d3 * d3 + 3 * d3 * d2 + d2 * d2) * p2[k])
+                   / (3 * d3 * (d3 + d2)) for k in (0, 1))
+        out.append((p1, c1, c2, p2))
+    return out
 
 
-def _envelope(points, base, pad: float, start: float, extent: float):
-    """A rim that follows the branches' reach around ``base``, smoothed, for a wide fan."""
-    bx, by = base
-    polar = [((math.atan2(y - by, x - bx) - start) % (2 * math.pi), math.hypot(x - bx, y - by))
-             for x, y in points if math.hypot(x - bx, y - by) > 0.5]
-    steps = max(24, int(math.degrees(extent) / 2.5))
-    window = max(extent / steps * 4, math.radians(6))
-    rim = []
-    for k in range(steps + 1):
-        a = extent * k / steps
-        r = max((rt * math.cos(abs(t - a)) for t, rt in polar if abs(t - a) <= window), default=0.0)
-        rim.append(r)
-    for _ in range(3):                             # smoothing that never shrinks the rim
-        rim = [max(rim[k], (rim[max(k - 1, 0)] + rim[k] + rim[min(k + 1, steps)]) / 3)
-               for k in range(steps + 1)]
-    outline = [(bx, by)]
-    for k, r in enumerate(rim):
-        a = start + extent * k / steps
-        outline.append((bx + (r + pad) * math.cos(a), by + (r + pad) * math.sin(a)))
-    return outline
+def _nearest(point, polygon):
+    """The point of a closed polygon's edges nearest ``point``."""
+    best, far = polygon[0], math.inf
+    for a, b in zip(polygon, polygon[1:] + polygon[:1]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        length = dx * dx + dy * dy
+        s = 0.0 if length == 0 else max(0.0, min(1.0, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / length))
+        q = (a[0] + dx * s, a[1] + dy * s)
+        gap = math.dist(point, q)
+        if gap < far:
+            best, far = q, gap
+    return best
+
+
+def _leaf(points, crown, pad: float):
+    """A group's leaf: its SVG path, the same outline as a polygon, the angle it opens towards, and
+    the point on its rim there.
+
+    The outline is the convex hull of the group's branches, grown by ``pad``, with the crown as one
+    corner. That hull has many corners packed close together, and a curve through all of them would
+    only trace it; so the rim is thinned to a few control points first, and drawn through them as a
+    smooth curve (:func:`_through`). Where the curve leaves out a corner the thinning dropped, the
+    control points either side of it are pulled towards it until it holds every one: no branch pokes
+    out of its own leaf, and the leaf stays round rather than tracing its hull. The
+    crown stands in for the control point before the first and after the last, so the two sides
+    leave it straight and turn into the rim without a kink."""
+    grow = ((1, 0), (-1, 0), (0, 1), (0, -1), (0.7, 0.7), (-0.7, 0.7), (0.7, -0.7), (-0.7, -0.7))
+    grown = [crown] + [(x + dx * pad, y + dy * pad) for x, y in points for dx, dy in grow]
+    hull = _hull(grown)
+    if len(hull) < 3:
+        return None
+    k = hull.index(crown) if crown in hull else min(range(len(hull)),
+                                                    key=lambda i: math.dist(hull[i], crown))
+    hull = hull[k:] + hull[:k]
+    tip, rim = hull[0], hull[1:]
+    span = max(math.dist(tip, v) for v in rim)
+    keep = [0]
+    for i in range(1, len(rim) - 1):
+        if math.dist(rim[i], rim[keep[-1]]) >= 0.14 * span:
+            keep.append(i)
+    if len(keep) > 1 and math.dist(rim[-1], rim[keep[-1]]) < 0.07 * span:
+        keep.pop()
+    keep.append(len(rim) - 1)
+    def trace(ctrl):
+        segments = _through([tip] + ctrl + [tip])
+        outline = [tip, ctrl[0]]
+        for seg in segments:
+            outline += _cubic(*seg)
+        return segments, outline
+
+    def missed(outline, skip):
+        return [i for i in range(len(rim)) if i not in skip and not _inside(*rim[i], outline)]
+
+    ctrl = [rim[i] for i in keep]
+    segments, outline = trace(ctrl)
+    out = missed(outline, set(keep))
+    for _ in range(80):
+        if not out:
+            break
+        # a corner the curve misses: pull the two control points either side of it towards it, the
+        # nearer one harder, by what it misses by — the leaf grows only where something stuck out
+        for i in out:
+            near = _nearest(rim[i], outline)
+            miss = max(math.dist(rim[i], near), 1e-6)
+            ux, uy = (rim[i][0] - near[0]) / miss, (rim[i][1] - near[1]) / miss
+            after = next((j for j, k in enumerate(keep) if k > i), len(keep) - 1)
+            before = max(after - 1, 0)
+            span_k = max(keep[after] - keep[before], 1)
+            for j, w in ((before, (keep[after] - i) / span_k), (after, (i - keep[before]) / span_k)):
+                step = (miss + 0.5) * w
+                ctrl[j] = (ctrl[j][0] + ux * step, ctrl[j][1] + uy * step)
+        if any(math.dist(tip, c) > 2 * span for c in ctrl):
+            break                                   # running away: give up on pulling
+        segments, outline = trace(ctrl)
+        out = missed(outline, set(keep))
+    # still a corner out: put corners back instead, the furthest out first, which ends at worst
+    # with every corner of the hull a control point
+    if out:
+        ctrl = [rim[i] for i in keep]
+        while True:
+            segments, outline = trace(ctrl)
+            out = missed(outline, set(keep))
+            if not out or len(keep) == len(rim):
+                break
+            keep = sorted(keep + [max(out, key=lambda i: math.dist(rim[i], _nearest(rim[i], outline)))])
+            ctrl = [rim[i] for i in keep]
+    if out or any(not _inside(x, y, outline) for x, y in points):
+        # the hull itself, which holds everything by construction
+        segments = [(a, a, b, b) for a, b in zip(rim, rim[1:])]
+        outline = [tip] + rim
+        ctrl = rim
+    d = [f"M{tip[0]:.2f},{tip[1]:.2f}", f"L{ctrl[0][0]:.2f},{ctrl[0][1]:.2f}"]
+    for _, c1, c2, end in segments:
+        d.append(f"C{c1[0]:.2f},{c1[1]:.2f} {c2[0]:.2f},{c2[1]:.2f} {end[0]:.2f},{end[1]:.2f}")
+    d.append("Z")
+    begin, extent = _wedge(points, crown)
+    mid = (begin + extent / 2) if begin is not None else 0.0
+    return " ".join(d), outline, mid, _rim(outline, crown, mid)
 
 
 def _inside(x, y, polygon) -> bool:
@@ -326,21 +368,63 @@ def _overlap(a, b) -> bool:
     return bool(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3])
 
 
-def _hits(box, points, polygons) -> bool:
+def _segment_in_box(a, b, box) -> bool:
+    """Whether the segment from ``a`` to ``b`` meets the box (Liang-Barsky clipping)."""
+    x0, y0, x1, y1 = box
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    lo, hi = 0.0, 1.0
+    for p, q in ((-dx, a[0] - x0), (dx, x1 - a[0]), (-dy, a[1] - y0), (dy, y1 - a[1])):
+        if p == 0:
+            if q < 0:
+                return False
+            continue
+        r = q / p
+        if p < 0:
+            lo = max(lo, r)
+        else:
+            hi = min(hi, r)
+        if lo > hi:
+            return False
+    return True
+
+
+def _hits(box, points, polygons, clear: float = 5.0) -> bool:
+    """Whether a name's box touches a node — with ``clear`` pixels to spare, for the mark a later
+    layer may put on it — or any part of a leaf: an edge through the box, however thin the leaf, or
+    the box sitting inside a wide one."""
     x0, y0, x1, y1 = box
     for x, y in points:
+        if x0 - clear <= x <= x1 + clear and y0 - clear <= y <= y1 + clear:
+            return True
+    for poly in polygons:
+        xs = [x for x, _ in poly]
+        ys = [y for _, y in poly]
+        if max(xs) < x0 or min(xs) > x1 or max(ys) < y0 or min(ys) > y1:
+            continue
+        if any(_segment_in_box(poly[i - 1], poly[i], box) for i in range(len(poly))):
+            return True
+        if _inside((x0 + x1) / 2, (y0 + y1) / 2, poly):
+            return True
+    return False
+
+
+def _crosses(a, b, box) -> bool:
+    """Whether the segment from ``a`` to ``b`` passes through ``box``."""
+    x0, y0, x1, y1 = box
+    for k in range(1, 20):
+        s = k / 20
+        x, y = a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s
         if x0 <= x <= x1 and y0 <= y <= y1:
             return True
-    probes = [(x0, y0), (x1, y0), (x0, y1), (x1, y1), ((x0 + x1) / 2, (y0 + y1) / 2)]
-    return any(_inside(px, py, poly) for poly in polygons for px, py in probes)
+    return False
 
 
-def clades(groups, *, columns=(0, 1), color: str = "#8FAAC2", palette: dict | None = None,
-           opacity: float = 0.75, stroke: str | None = "#6F8CA6", stroke_width: float = 0.8,
-           most: float = 0.5, pad: float = 6.0, labels=True, label_size: float | None = None,
+def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | None = None,
+           opacity: float = 1.0, stroke: str | None = "#2B2B2B", stroke_width: float = 0.7,
+           most: float = 0.5, pad: float = 3.0, labels=True, label_size: float | None = None,
            label_color: str | None = None, gap: float = 14.0, leader_color: str = "#9a9a9a",
            leader_width: float = 0.8, quiet: bool = False):
-    """Shade each named group of tips as a fan and name it outside the tree. Returns a layer.
+    """Shade each named group of tips as a leaf and name it outside the tree. Returns a layer.
 
     ``groups`` is ``{tip: group}``, ``{group: [tips]}``, or the path to a TSV or CSV of tips and
     groups. For a table, ``columns`` names the tip column and the group column, as header names or
@@ -348,28 +432,35 @@ def clades(groups, *, columns=(0, 1), color: str = "#8FAAC2", palette: dict | No
     table leaves out belong to no group, and they count as foreign inside any group's fan.
 
     Each group that holds more than ``most`` of its tips on one clean side of one branch is shaded
-    from its crown out to a rim just past its outermost tips, so a fan reads as the stretch of tree
-    the group occupies. The fan is drawn **behind** the branches. ``color`` fills every fan, or
-    ``palette={group: colour}`` gives some their own; ``stroke`` outlines them, ``None`` for none.
+    as a leaf: a point at its crown, straight sides, and a round end ``pad`` pixels past its
+    outermost branches, so it reads as the stretch of tree the group occupies. The leaf is drawn
+    **behind** the branches. ``color`` fills every leaf, or ``palette={group: colour}`` gives some
+    their own; ``stroke`` is the thin outline, ``None`` for none. Thin branches suit it:
+    ``Style(branch_width=0.7)``. Draw the tree equal-angle — ``layout="unrooted"`` without
+    ``daylight`` — where a group's branches sit in a slice of their own and its leaf covers no one
+    else's; any tip a leaf does cover is counted in the warning.
 
     The name goes outside the tree, in line with its fan and pushed out until it clears every
     branch, fan and name drawn before it, with a leader line back to the fan's rim. ``labels=False``
     writes none, and ``labels={group: text}`` writes something else, leaving out any group the dict
-    does not name. A group of a single tip gets its name and leader but no fan.
+    does not name. A group of a single tip gets its name and leader but no leaf.
 
-    What could not be shaded is said in one warning, by group: the tips left outside a group's fan,
-    and the groups too scattered for a fan at all. ``quiet=True`` says nothing.
+    What could not be shown cleanly is said in one warning, by group: the tips left outside a group's
+    leaf, the groups too scattered for a leaf at all, and any tip of another group a leaf covers. ``quiet=True`` says nothing.
 
     Round layouts only — ``unrooted`` and ``radial``. A rectangular tree's clades are boxes, which
     :func:`highlight_clade` draws."""
     if not 0.0 <= most < 1.0:
         raise ValueError("clades: most is a share of a group's tips, at least 0 and below 1")
-    state: dict[int, dict] = {}
+    token = object()
 
     def plan(canvas, tree, layout, style):
-        key = id(canvas)
-        if key in state:
-            return state[key]
+        # kept on the canvas, which the fan and the names share: an id() of a canvas is reused once
+        # the trial canvas the figure measures its margins on is freed, and a cache keyed on it hands
+        # the final drawing the trial's pixel positions
+        state = canvas.__dict__.setdefault("_clade_plans", {})
+        if token in state:
+            return state[token]
         if layout.kind not in _ROUND:
             raise ValueError(f"clades needs a round layout — unrooted or radial; got {layout.kind!r}. "
                              f"On a rectangular tree a clade is a box: highlight_clade draws it")
@@ -382,28 +473,34 @@ def clades(groups, *, columns=(0, 1), color: str = "#8FAAC2", palette: dict | No
         fans, strays, scattered = _choose(tree, assign, layout.kind == "unrooted", most)
         px = {id(n): (canvas.px(layout.x(n)), canvas.py(layout.y(n))) for n in tree.walk()}
         shapes = {}
+        covered: dict[str, int] = {}
         for group, (base, cut, which, held) in fans.items():
             away = cut.parent if which == "below" else cut
+            nodes = _reach(base, away)
             if held == 1:
-                leaf = next(n for n in _reach(base, away) if n.is_leaf)
-                shapes[group] = (None, None, px[id(leaf)], 1)
+                leaf = next(n for n in nodes if n.is_leaf)
+                shapes[group] = (None, None, None, px[id(leaf)], 1)
                 continue
-            pieces, mid, rim = _fan(tree, base, away, px, pad)
-            if pieces is not None:
-                shapes[group] = (pieces, mid, rim, held)
+            drawn = _leaf([px[id(n)] for n in nodes if n is not base], px[id(base)], pad)
+            if drawn is None:
+                continue
+            d, outline, mid, rim = drawn
+            shapes[group] = (d, outline, mid, rim, held)
+            own = {id(n) for n in nodes}
+            hit = sum(1 for n in tree.leaves if id(n) not in own and _inside(*px[id(n)], outline))
+            if hit:
+                covered[group] = hit
         if not quiet:
-            _warn(missing, strays, scattered, len(assign))
-        state[key] = {"shapes": shapes, "points": list(px.values())}
-        return state[key]
+            _warn(missing, strays, scattered, covered)
+        state[token] = {"shapes": shapes, "points": list(px.values())}
+        return state[token]
 
     def behind(canvas, tree, layout, style):
         drawn = plan(canvas, tree, layout, style)
-        for group, (pieces, _, _, _) in drawn["shapes"].items():
-            if pieces is None:
-                continue
-            fill = (palette or {}).get(group, color)
-            canvas.raw_union(pieces, fill=fill, opacity=opacity,
-                             stroke=stroke or "none", stroke_width=stroke_width if stroke else 0.0)
+        for group, (d, _, _, _, _) in drawn["shapes"].items():
+            if d is not None:
+                canvas.raw_path(d, fill=(palette or {}).get(group, color), opacity=opacity,
+                                stroke=stroke or "none", stroke_width=stroke_width if stroke else 0.0)
 
     def layer(canvas, tree, layout, style):
         drawn = plan(canvas, tree, layout, style)
@@ -412,15 +509,15 @@ def clades(groups, *, columns=(0, 1), color: str = "#8FAAC2", palette: dict | No
         said = labels if isinstance(labels, dict) else None
         fs = label_size if label_size is not None else style.font_size
         family = style.label_family or style.font_family
-        polygons = [piece for s in drawn["shapes"].values() if s[0] is not None for piece in s[0]]
+        polygons = [s[1] for s in drawn["shapes"].values() if s[1] is not None]
         points = drawn["points"]
         xs = [x for x, _ in points]
         ys = [y for _, y in points]
         centre = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
-        placed: list[tuple] = []
+        placed: list[tuple] = []        # (box, leader)
         # the biggest fans first, so the names that matter most get the places nearest their fans
-        order = sorted(drawn["shapes"].items(), key=lambda kv: -kv[1][3])
-        for group, (_, mid, rim, _) in order:
+        order = sorted(drawn["shapes"].items(), key=lambda kv: -kv[1][4])
+        for group, (_, _, mid, rim, _) in order:
             text = said.get(group) if said is not None else group
             if not text:
                 continue
@@ -428,38 +525,56 @@ def clades(groups, *, columns=(0, 1), color: str = "#8FAAC2", palette: dict | No
             ax, ay = rim
             if mid is None:                        # a single tip: out from the tree's middle
                 mid = math.atan2(ay - centre[1], ax - centre[0])
-            ux, uy = math.cos(mid), math.sin(mid)
-            anchor = "start" if ux >= 0 else "end"
             wide = text_width(text, family=family, size=fs)
-            dist = gap
-            while True:
-                lx, ly = ax + ux * dist, ay + uy * dist
-                box = _box(lx, ly, wide, fs, anchor)
-                if dist > 2000 or not (_hits(box, points, polygons)
-                                       or any(_overlap(box, other) for other in placed)):
+            best = None
+            # straight out from the leaf first, then a little to either side: the nearest clear
+            # place wins, so a crowded name moves sideways rather than out on a long leader
+            for turn in (0, 6, -6, 12, -12, 18, -18, 26, -26, 35, -35):
+                a = mid + math.radians(turn)
+                ux, uy = math.cos(a), math.sin(a)
+                anchor = "start" if ux >= 0 else "end"
+                dist = gap
+                while dist < 1500:
+                    lx, ly = ax + ux * dist, ay + uy * dist
+                    box = _box(lx, ly, wide, fs, anchor)
+                    if not (_hits(box, points, polygons)
+                            or any(_overlap(box, b) or _crosses((ax, ay), (lx, ly), b)
+                                   for b, _ in placed)
+                            or any(_crosses(a0, a1, box) for _, (a0, a1) in placed)):
+                        break
+                    dist += 3.0
+                cost = dist + abs(turn) * 1.5
+                if best is None or cost < best[0]:
+                    best = (cost, lx, ly, ux, uy, anchor, box)
+                if turn == 0 and dist <= gap + 6:
                     break
-                dist += 3.0
-            placed.append(box)
+            _, lx, ly, ux, uy, anchor, box = best
+            placed.append((box, ((ax, ay), (lx, ly))))
             canvas.raw_line(ax, ay, lx - ux * 3, ly - uy * 3, leader_color, leader_width)
             canvas.raw_text(lx, ly, text, anchor=anchor, size=fs,
                             color=label_color or (palette or {}).get(group, "#333333"),
                             family=style.label_family)
-            canvas.claim_text(lx, ly, wide, fs, anchor=anchor)
+            # a little more than the name itself, so the page does not end at its last letter
+            canvas.claim_text(lx + (6 if anchor == "start" else -6), ly, wide + 12, fs, anchor=anchor)
 
     layer.behind = behind  # type: ignore[attr-defined]
     return layer
 
 
-def _warn(missing, strays, scattered, assigned: int) -> None:
+def _warn(missing, strays, scattered, covered) -> None:
     said = []
     if scattered:
         parts = [f"{g} ({held} of {n} in its best clean branch)" if held else f"{g} (no clean branch)"
                  for g, (held, n) in sorted(scattered.items(), key=lambda kv: -kv[1][1])]
-        said.append(f"{len(scattered)} group(s) are too scattered over the tree for a fan and get "
+        said.append(f"{len(scattered)} group(s) are too scattered over the tree for a leaf and get "
                     f"none: {', '.join(parts)}. Colour their branches or mark their tips instead.")
     if strays:
         parts = [f"{g} {n}" for g, n in sorted(strays.items(), key=lambda kv: -kv[1])]
-        said.append(f"Tips outside their group's fan: {', '.join(parts)}.")
+        said.append(f"Tips outside their group's leaf: {', '.join(parts)}.")
+    if covered:
+        parts = [f"{g} {n}" for g, n in sorted(covered.items(), key=lambda kv: -kv[1])]
+        said.append(f"Leaves that cover tips of other groups: {', '.join(parts)}. On "
+                    f"layout='unrooted' without daylight each group has a slice of its own.")
     if missing:
         shown = ", ".join(missing[:5]) + (", …" if len(missing) > 5 else "")
         said.append(f"{len(missing)} name(s) in the table are not tips of this tree: {shown}.")

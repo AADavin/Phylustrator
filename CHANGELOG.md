@@ -8,18 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- `clades(groups)` shades named groups of tips as fans and names them outside the tree, on the
+- `clades(groups)` shades named groups of tips as leaves and names them outside the tree, on the
   unrooted and radial layouts: the figure of a gene family with its subfamilies marked. `groups` is
   the table a gene tree comes with — `{tip: group}`, `{group: [tips]}`, or the path to a TSV or CSV,
   with `columns=` naming the two columns — so no node has to be named first. A group is looked for
   on both sides of every branch, because a tree written by a program has a root that means nothing,
-  and a group straddling it is still one clean split. A group gets a fan when one clean side holds
+  and a group straddling it is still one clean split. A group gets a leaf when one clean side holds
   more than `most` of its tips, half by default; the tips left outside are counted in a warning, and
-  a group too scattered for any fan gets none and is named in the same warning. No fan covers
-  another group's branches: where a neighbour lies across a group's open side, the fan splits at
-  the crown and hugs the group's own branches there, drawn as one shape with one outline. Each name
-  is pushed out along its fan's direction until it clears every branch, fan and name, with a leader
-  line back to the rim, and claims its room so the page grows to fit it. Fans are drawn under the
+  a group too scattered for any leaf gets none and is named in the same warning. A leaf is one
+  smooth shape with a thin dark outline — a point at the crown, straight sides, a round end — and
+  holds every branch of its group. On the equal-angle layout it covers no other group's tips; any
+  it does cover are counted in the warning. Each name goes in line with its leaf, or a little to one
+  side, at the nearest place that clears every node, leaf, name and leader line, with a leader line
+  back to the rim; it claims its room so the page grows to fit it. Leaves are drawn under the
   branches, through a new hook any layer can use: a `behind` part, drawn before the tree's own
   branches. Refs #124.
 
