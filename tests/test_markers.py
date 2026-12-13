@@ -68,6 +68,27 @@ def test_a_name_that_is_not_in_the_tree_is_refused():
         (plot(loads(_NWK)) + branch_markers({"nowhere": 1.0})).as_svg()
 
 
+@pytest.mark.parametrize(
+    ("values", "message"),
+    [
+        ({None: 1.0}, "branch_markers: 1 name(s) not in the tree: None"),
+        ({None: 1.0, "nowhere": 1.0, "ab": 1.0}, "branch_markers: 2 name(s) not in the tree: None, nowhere"),
+        ({"z0": 1.0, "a0": 1.0}, "branch_markers: 2 name(s) not in the tree: a0, z0"),
+        (
+            {name: 1.0 for name in ("f0", None, "b0", "e0", "d0", "c0")},
+            "branch_markers: 6 name(s) not in the tree: None, b0, c0, d0, e0, …",
+        ),
+    ],
+)
+def test_missing_marker_names_are_reported_even_for_non_string_keys(
+    values: dict[str | None, float], message: str
+) -> None:
+    figure = plot(loads(_NWK)) + branch_markers(values, palette={1.0: "#C0392B"})
+    with pytest.raises(ValueError) as exc:
+        figure.as_svg()
+    assert str(exc.value) == message
+
+
 @pytest.mark.parametrize("layout", ["rectangular", "radial", "unrooted", "diagonal"])
 def test_every_layout_draws_the_marks(layout):
     svg = (plot(loads(_NWK), layout=layout) + branch_markers(_VALUES)).as_svg()

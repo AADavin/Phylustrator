@@ -110,10 +110,11 @@ def branch_markers(values, *, at: float = 0.8, cmap: Colormap = "viridis", palet
         if scale is not None:
             canvas.scale = scale
         by_name = {n.name: n for n in tree.walk() if n.name}
-        missing = sorted(set(values) - set(by_name))
+        missing = set(values) - set(by_name)
         if missing:
-            shown = ", ".join(missing[:5]) + (", …" if len(missing) > 5 else "")
-            raise ValueError(f"branch_markers: {len(missing)} name(s) not in the tree: {shown}")
+            names = sorted(name if isinstance(name, str) else repr(name) for name in missing)
+            shown = ", ".join(names[:5]) + (", …" if len(names) > 5 else "")
+            raise ValueError(f"branch_markers: {len(names)} name(s) not in the tree: {shown}")
 
         marked = [(name, by_name[name]) for name in values if colors.get(name) is not None]
         spots = [along_branch(layout, node, at) for _, node in marked]
