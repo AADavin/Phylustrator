@@ -457,6 +457,22 @@ class Canvas:
         self._d.append(draw.Lines(*flat, fill=fill, fill_opacity=opacity, stroke=stroke,
                                   stroke_width=stroke_width, close=True))
 
+    def raw_union(self, polygons, *, fill, stroke="none", stroke_width=0.0, opacity=1.0) -> None:
+        """Several polygons filled as **one** shape: where they overlap the fill does not darken,
+        and only the outer edge of the whole is stroked. The pieces are stroked first at twice the
+        width and then filled over, so each piece's fill covers the inner half of every stroke and
+        the strokes inside the shape; the opacity is the group's, applied once to the result."""
+        group = draw.Group(opacity=opacity)
+        if stroke != "none" and stroke_width > 0:
+            for points in polygons:
+                group.append(draw.Lines(*[c for xy in points for c in xy], fill=fill, stroke=stroke,
+                                        stroke_width=2 * stroke_width, stroke_linejoin="round",
+                                        close=True))
+        for points in polygons:
+            group.append(draw.Lines(*[c for xy in points for c in xy], fill=fill, stroke="none",
+                                    close=True))
+        self._d.append(group)
+
     def raw_path(self, d: str, *, fill: str = "none", stroke: str = "none",
                  stroke_width: float = 0.0, opacity: float = 1.0, cap: str | None = None,
                  join: str = "round", dash: str | None = None) -> None:

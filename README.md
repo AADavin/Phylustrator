@@ -64,6 +64,37 @@ That is the whole idea: `plot(tree)` starts a figure and each `+ layer` adds one
   shared y axis. Its range includes every series and interval, with one y label from the first
   panel and a colour key below the time axis; the original panels keep their own ranges.
 
+### Gene trees
+
+A gene family tree usually comes with a table saying which tip belongs to which group, not with
+named nodes. `clades` takes that table as it is:
+
+```python
+tree = ph.trees.read("family.nwk")
+
+(ph.trees.plot(tree, layout="unrooted", daylight=True)
+ + ph.trees.clades("groups.tsv", columns=("tip", "family"))
+ + ph.trees.node_dots(marked, color="#E5533D", stroke="#333333")
+ + ph.trees.scale_bar()).save("family.png")
+```
+
+![An unrooted tree of 282 tips in eight groups, each shaded as a fan and named outside the tree](https://raw.githubusercontent.com/AADavin/Phylustrator/main/docs/img/clades.png)
+
+Each group is shaded as a fan from its own crown, under the branches, and its name is written
+outside the tree with a leader line back to the fan. The table can also be a `{tip: group}` or a
+`{group: [tips]}` dict.
+
+- A group is looked for on **both sides of every branch**, because a tree written by a program has
+  a root that means nothing. A group that straddles it is still one fan.
+- A group gets a fan when one clean side of one branch holds more than half of its tips (`most=`).
+  The tips left outside are counted in a warning.
+- A group scattered over the tree gets no fan, and the warning names it. No fan could show it
+  without covering tips that are not its own. Colour its branches or mark its tips instead.
+- No fan covers another group's branches. Where a neighbour lies across a group's open side, the
+  fan hugs the group's own branches there.
+- `palette={group: colour}` colours some fans and their names, `labels={group: text}` renames
+  them, and `labels=False` leaves them out. The unrooted and radial layouts are supported.
+
 ## One page, several figures
 
 `ph.page` nests whole figures as vectors — two trees side by side, a tree beside a panel, a small

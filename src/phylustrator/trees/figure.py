@@ -252,6 +252,13 @@ class Figure:
         # exactly how that has gone wrong. The figure knows; the layers see the canvas; so it goes
         # here, and `color_branches(dashed=...)` overrides it when a caller wants something else.
         canvas.dashed = self.dashed
+        # A layer can hand over a part of itself to go *under* the branches — a fill that is meant
+        # to read as the ground the tree stands on, such as a group's fan. Drawn after the skeleton
+        # it could only cover it, opaque, or let it through, washed out.
+        for layer in self.layers:
+            under = getattr(layer, "behind", None)
+            if under is not None:
+                under(canvas, self.tree, layout, style)
         if self.skeleton:
             _draw_skeleton(canvas, self.tree, layout, style, self.dashed)
         # A block placed outside the panel — a key, a note, a scale bar — stacks past whatever is
