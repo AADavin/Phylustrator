@@ -13,10 +13,12 @@ from .events import branch_events
 from .groups import clades
 from .guides import colorbar, legend, note, scale_bar, time_axis, time_marker, title
 from .halves import node_halves
+from .insets import inset
 from .intervals import node_intervals
 from .labels import node_labels, tip_labels
 from .lineage import highlight_lineage
 from .markers import branch_markers
+from .pointers import arrows
 from .spindles import branch_spindles
 from .support_values import support
 from .tracks import ring, rubberband, tip_track
@@ -32,6 +34,8 @@ __all__ = [
     "tip_bars",
     "clades",
     "support",
+    "arrows",
+    "inset",
     "ring",
     "rubberband",
     "branch_events",

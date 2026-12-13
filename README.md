@@ -76,10 +76,12 @@ tree = ph.trees.read("family.nwk")
  + ph.trees.clades("groups.tsv", columns=("tip", "family"))
  + ph.trees.node_dots(marked, color="#E5533D", stroke="#333333")
  + ph.trees.support(95)
+ + ph.trees.arrows({"clade_7": 25, ("tip_12", "tip_40"): 3})
+ + ph.trees.inset(references, label="References")
  + ph.trees.scale_bar()).save("family.png")
 ```
 
-![An unrooted tree of 282 tips in eight groups, each shaded as a leaf and named outside the tree, with support values on the backbone](https://raw.githubusercontent.com/AADavin/Phylustrator/main/docs/img/clades.png)
+![An unrooted tree of 282 tips in eight groups, each shaded as a leaf and named outside the tree, with support values on the backbone, arrows with counts and an inset of the whole tree](https://raw.githubusercontent.com/AADavin/Phylustrator/main/docs/img/clades.png)
 
 Each group is shaded as a leaf under the branches: a point at its crown, straight sides, a round
 end and a thin dark outline. Its name goes outside the tree, with a leader line back to the leaf.
@@ -100,6 +102,12 @@ The table can also be a `{tip: group}` or a `{group: [tips]}` dict.
   moves a value along its branch or to its other side until it clears every branch and value. It
   reads the values tree programs write as node names: `100`, `0.98`, or `88.5/100`, of which it
   takes the last.
+- `arrows({target: count})` points a short arrow at each target, with the count at its tail. A
+  target is a tip, a clade's node name, or a list of tips; the arrow points at its outermost tip
+  and comes in from outside the tree. `angle=90` points them all down instead.
+- `inset(tips, label=...)` draws the whole tree again, small and grey, in the corner that hides
+  least, with `tips` as dots and `label` as their key. It shrinks, to 70% at most, rather than cover
+  a name, a key, the scale bar or the tree.
 
 ## One page, several figures
 

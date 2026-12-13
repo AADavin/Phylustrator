@@ -31,6 +31,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   first, and any left out for lack of room are counted in a warning.
 - `Node.support` reads the support of the branch above a node from its name, as tree programs write
   it: `100`, `0.98`, or `88.5/100` (IQ-TREE's SH-aLRT and bootstrap), of which it takes the last.
+- `arrows({target: count})` points a short arrow at each target, with its count written at the
+  tail: "this many of them are here". A target is a tip, an internal node's name, or a list of tips;
+  the arrow points at the outermost of them and comes in from outside the tree, or all in one
+  direction with `angle=`. An arrow whose count would land on a node, a name or another arrow is
+  turned, then lengthened, until it is clear; one that finds no clear place is counted in a warning.
+- `inset(tips, label=...)` draws the whole tree again, small and grey, in a corner, with `tips` as
+  dots and `label` as their key — the second story a gene family figure tells about the same tree.
+  It uses the tree's own branch drawer, so it has the same shape on every layout. `loc="auto"`, the
+  default, takes the corner that hides least: never a name, a key or the scale bar if a corner is
+  free of them, and shrinking to 70% before it covers the tree. It is drawn over everything.
+
+### Changed
+- `scale_bar()` records its box, so a key or an inset placed later keeps off it.
 
 ### Fixed
 - `branch_markers` names a key that is not in the tree in its `ValueError`, even when the key is not
