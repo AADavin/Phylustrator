@@ -10,6 +10,7 @@ from __future__ import annotations
 from .figure import CladeBox, Figure, Geometry, NodePos, TipPos, plot
 from .io import dumps, loads, read, write
 from .layers import (
+                     arrows,
                      branch_events,
                      branch_markers,
                      branch_spindles,
@@ -21,6 +22,7 @@ from .layers import (
                      gene_path,
                      highlight_clade,
                      highlight_lineage,
+                     inset,
                      legend,
                      node_dots,
                      node_halves,
@@ -47,7 +49,7 @@ __all__ = [
     "plot", "Figure", "Geometry", "NodePos", "TipPos", "CladeBox",
     "color_branches", "color_history", "color_lanes", "tip_labels", "node_labels", "tip_track", "ring",
     "rubberband",
-    "tip_bars", "clades", "support",
+    "tip_bars", "clades", "support", "arrows", "inset",
     "branch_events", "branch_markers", "branch_spindles", "node_dots", "node_halves", "colorbar", "legend", "note", "time_axis", "time_marker", "scale_bar", "title",
     "highlight_clade", "highlight_lineage", "lineage", "node_intervals", "tube", "gene_path",
     "node_points", "time_points", "band", "Band", "NodePoints", "TimePoints",

@@ -448,6 +448,9 @@ def scale_bar(length: float | None = None, label: str | None = None, *, loc: str
             x0 = x1 - px_len
         canvas.raw_line(x0, y, x1, y, "#333333", 1.6)
         canvas.raw_text((x0 + x1) / 2, y - 8, text, anchor="middle", size=fs)
+        # a key or an inset placed later must not land on the bar
+        wide = max(px_len, _text_width(text, fs))
+        canvas.obstruct((x0 + x1 - wide) / 2, y - 8 - fs * 0.6, (x0 + x1 + wide) / 2, y + 2)
 
     return _outside(layer, loc)
 
