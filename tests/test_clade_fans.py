@@ -16,7 +16,7 @@ import pytest
 from phylustrator import Style
 from phylustrator.render import text_width
 from phylustrator.trees import clades, loads, plot
-from phylustrator.trees.layers.groups import _hits, _inside, _leaf, _warn
+from phylustrator.trees.layers.groups import _cuts, _hits, _inside, _leaf, _warn
 
 # four groups of four, joined at a three-way root the way a tool writes an unrooted tree
 _NWK = ("(((a1:1,a2:1):1,(a3:1,a4:1):1):2,((b1:1,b2:1):1,(b3:1,b4:1):1):2,"
@@ -236,20 +236,82 @@ def test_most_of_a_group_gets_a_fan_and_the_strays_are_counted():
     assert "A" in _texts(svg)
 
 
-def test_a_scattered_group_gets_no_fan_and_is_named():
+_BRACKET = "#8a8a8a"
+
+
+def _brackets(svg):
+    """Each bracket, as its three points: start, control, end."""
+    return [[(float(a), float(b)) for a, b in re.findall(r"(-?[\d.]+),(-?[\d.]+)", d)]
+            for d in re.findall(rf'<path d="(M[^"]+Q[^"]+)"[^>]*stroke="{_BRACKET}"', svg)]
+
+
+def test_a_scattered_group_gets_no_fan_and_is_named_with_a_bracket():
     groups = dict(_GROUPS, a1="S", b1="S", c1="S", d1="S")
-    with pytest.warns(UserWarning, match=r"too scattered.*S \(1 of 4"):
+    with pytest.warns(UserWarning, match=r"too scattered.*named with a bracket.*S \(1 of 4"):
         svg = _figure(groups).as_svg()
-    assert "S" not in _texts(svg)
+    assert "S" in _texts(svg)
     assert len(_fans(svg)) == 4
+    assert len(_brackets(svg)) == 1
+
+
+def test_scattered_none_leaves_a_scattered_group_out():
+    groups = dict(_GROUPS, a1="S", b1="S", c1="S", d1="S")
+    with pytest.warns(UserWarning, match=r"too scattered.*get none"):
+        svg = _figure(groups, scattered="none").as_svg()
+    assert "S" not in _texts(svg) and not _brackets(svg)
+    with pytest.raises(ValueError, match="scattered is 'bracket' or 'none'"):
+        clades(groups, scattered="split")
+
+
+def test_the_bracket_lies_just_past_its_piece_and_bows_outward():
+    """B is four tips here and two in A's corner. Asked for 70%, it is scattered, and its bracket
+    goes on the four: across them, past the furthest, curving away from them like ``(``."""
+    groups = dict(_GROUPS, a1="B", a2="B")
+    fig = _figure(groups, most=0.7)
+    svg = _svg(fig)
+    (start, control, end), = _brackets(svg)
+    tips = _tips(fig)
+    four = [tips[n] for n in ("b1", "b2", "b3", "b4")]
+    root = (fig.geometry().nodes[0].x, fig.geometry().nodes[0].y)
+    middle = ((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)
+    reach = max(math.dist(root, p) for p in four)
+    assert math.dist(root, middle) > reach                  # past the furthest of them
+    assert math.dist(root, control) > math.dist(root, middle)   # bowed outward
+    # wide enough to span them: each tip is within the bracket's sweep seen from the crown
+    span = math.dist(start, end)
+    assert span >= max(math.dist(p, q) for p in four for q in four) * 0.5
+    # and the name's leader ends on it
+    leaders = re.findall(r'<path d="M(-?[\d.]+),(-?[\d.]+) L[^"]+" stroke="#9a9a9a"', svg)
+    pts = [(float(x), float(y)) for x, y in leaders]
+    assert min(math.dist(p, (control[0] * 0.5 + middle[0] * 0.5, control[1] * 0.5 + middle[1] * 0.5))
+               for p in pts) < 2.0
+
+
+def test_a_leader_never_crosses_another_groups_leaf():
+    """A leader drawn across a leaf reads as pointing at that group. Here the straight way out for
+    the scattered group's long name crosses one; its name has to take another place."""
+    groups = dict(_GROUPS, a1="S", b2="S", b3="S")
+    labels = {g: g + " with a much longer name" for g in ("A", "B", "C", "D", "S")}
+    fig = plot(loads(_NWK), layout="unrooted", style=Style(width=420, height=420))
+    svg = _svg(fig + clades(groups, labels=labels))
+    leaves = [outline for _, outline in _fans(svg)]
+    leaders = [((float(a), float(b)), (float(c), float(d))) for a, b, c, d in re.findall(
+        r'<path d="M(-?[\d.]+),(-?[\d.]+) L(-?[\d.]+),(-?[\d.]+)" stroke="#9a9a9a"', svg)]
+    assert len(leaders) == 5
+    for start, end in leaders:
+        # each leader starts on its own leaf's rim; any other leaf it crosses is a fault
+        others = [o for o in leaves if min(math.dist(start, q) for q in o) > 2]
+        assert not any(_cuts(start, end, o) for o in others)
 
 
 def test_most_decides_how_much_of_a_group_a_fan_needs():
     groups = dict(_GROUPS, a1="B", a2="B")         # B: 4 here plus 2 in A's corner — 4 of 6
     with pytest.warns(UserWarning, match="Tips outside"):
-        assert "B" in _texts(_figure(groups).as_svg())
+        svg = _figure(groups).as_svg()
+    assert "B" in _texts(svg) and len(_fans(svg)) == 4 and not _brackets(svg)
     with pytest.warns(UserWarning, match="too scattered.*B"):
-        assert "B" not in _texts(_figure(groups, most=0.7).as_svg())
+        svg = _figure(groups, most=0.7).as_svg()
+    assert "B" in _texts(svg) and len(_fans(svg)) == 3 and len(_brackets(svg)) == 1
 
 
 def test_a_group_of_one_tip_is_named_without_a_fan():

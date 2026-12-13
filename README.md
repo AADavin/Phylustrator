@@ -76,7 +76,7 @@ tree = ph.trees.read("family.nwk")
  + ph.trees.clades("groups.tsv", columns=("tip", "family"))
  + ph.trees.node_dots(marked, color="#E5533D", stroke="#333333")
  + ph.trees.support(95)
- + ph.trees.arrows({"clade_7": 25, ("tip_12", "tip_40"): 3})
+ + ph.trees.arrows({"Gamma": 12, ("tip_12", "tip_40"): 3})
  + ph.trees.inset(references, label="References")
  + ph.trees.scale_bar()).save("family.png")
 ```
@@ -93,8 +93,10 @@ The table can also be a `{tip: group}` or a `{group: [tips]}` dict.
   a root that means nothing. A group that straddles it is still one leaf.
 - A group gets a leaf when one clean side of one branch holds more than half of its tips (`most=`).
   The tips left outside are counted in a warning.
-- A group scattered over the tree gets no leaf, and the warning names it. Colour its branches or
-  mark its tips instead.
+- A group scattered over the tree gets no leaf, but it is still named: a thin bracket marks its
+  biggest clean piece, and the name sits beside it with a leader line. The warning says how much of
+  the group that piece holds. `scattered="none"` leaves such groups out.
+- No leader line crosses another group's leaf when some other place for the name avoids it.
 - `palette={group: colour}` colours some leaves and their names, `labels={group: text}` renames
   them, and `labels=False` leaves them out. The unrooted and radial layouts are supported.
 - `support(95)` writes the support values of at least 95 on the **deep** branches: those with at
@@ -103,7 +105,7 @@ The table can also be a `{tip: group}` or a `{group: [tips]}` dict.
   reads the values tree programs write as node names: `100`, `0.98`, or `88.5/100`, of which it
   takes the last.
 - `arrows({target: count})` points a short arrow at each target, with the count at its tail. A
-  target is a tip, a clade's node name, or a list of tips; the arrow points at its outermost tip
+  target is a group's name from `clades`, a tip, a clade's node name, or a list of tips; the arrow points at its outermost tip
   and comes in from outside the tree. `angle=90` points them all down instead.
 - `inset(tips, label=...)` draws the whole tree again, small and grey, in the corner that hides
   least, with `tips` as dots and `label` as their key. It shrinks, to 70% at most, rather than cover
