@@ -75,10 +75,11 @@ tree = ph.trees.read("family.nwk")
 (ph.trees.plot(tree, layout="unrooted", style=ph.Style(branch_width=0.7))
  + ph.trees.clades("groups.tsv", columns=("tip", "family"))
  + ph.trees.node_dots(marked, color="#E5533D", stroke="#333333")
+ + ph.trees.support(95)
  + ph.trees.scale_bar()).save("family.png")
 ```
 
-![An unrooted tree of 282 tips in eight groups, each shaded as a leaf and named outside the tree](https://raw.githubusercontent.com/AADavin/Phylustrator/main/docs/img/clades.png)
+![An unrooted tree of 282 tips in eight groups, each shaded as a leaf and named outside the tree, with support values on the backbone](https://raw.githubusercontent.com/AADavin/Phylustrator/main/docs/img/clades.png)
 
 Each group is shaded as a leaf under the branches: a point at its crown, straight sides, a round
 end and a thin dark outline. Its name goes outside the tree, with a leader line back to the leaf.
@@ -94,6 +95,11 @@ The table can also be a `{tip: group}` or a `{group: [tips]}` dict.
   mark its tips instead.
 - `palette={group: colour}` colours some leaves and their names, `labels={group: text}` renames
   them, and `labels=False` leaves them out. The unrooted and radial layouts are supported.
+- `support(95)` writes the support values of at least 95 on the **deep** branches: those with at
+  least `tips` tips on each side, 2% of the tips by default. It skips branches inside a leaf, and
+  moves a value along its branch or to its other side until it clears every branch and value. It
+  reads the values tree programs write as node names: `100`, `0.98`, or `88.5/100`, of which it
+  takes the last.
 
 ## One page, several figures
 

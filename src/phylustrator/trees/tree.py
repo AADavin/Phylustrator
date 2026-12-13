@@ -7,6 +7,7 @@ them with coordinates without the tree type ever hearing about drawing.
 
 from __future__ import annotations
 
+import math
 from typing import Iterable, Iterator
 
 
@@ -27,6 +28,20 @@ class Node:
     @property
     def is_root(self) -> bool:
         return self.parent is None
+
+    @property
+    def support(self) -> float | None:
+        """The support of the branch above this node, as a tree program writes it: the internal
+        node's name read as a number — ``100``, ``0.98``. A name of two values joined by ``/``, as
+        IQ-TREE writes SH-aLRT and bootstrap together (``88.5/100``), gives the last. ``None`` for a
+        leaf, whose name is its own, and for a name that is not a number."""
+        if self.is_leaf or not self.name:
+            return None
+        try:
+            value = float(self.name.rsplit("/", 1)[-1])
+        except ValueError:
+            return None
+        return value if math.isfinite(value) else None
 
     def add_child(self, child: "Node") -> "Node":
         """Attach ``child`` below this node (setting its ``parent``) and return it."""
