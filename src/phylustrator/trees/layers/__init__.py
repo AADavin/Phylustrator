@@ -18,6 +18,7 @@ from .labels import node_labels, tip_labels
 from .lineage import highlight_lineage
 from .markers import branch_markers
 from .spindles import branch_spindles
+from .support_values import support
 from .tracks import ring, rubberband, tip_track
 from .tube import gene_path, tube
 
@@ -30,6 +31,7 @@ __all__ = [
     "tip_track",
     "tip_bars",
     "clades",
+    "support",
     "ring",
     "rubberband",
     "branch_events",

@@ -23,6 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   back to the rim; it claims its room so the page grows to fit it. Leaves are drawn under the
   branches, through a new hook any layer can use: a `behind` part, drawn before the tree's own
   branches. Refs #124.
+- `support(min)` writes support values on the deep branches of a tree, on every layout. A branch is
+  deep when each of its two sides holds at least `tips` tips, 2% of the tips by default, so a big
+  tree shows its backbone and not a thousand twigs. Branches inside a leaf that `clades` draws are
+  skipped (`inside=True` keeps them). Each value goes beside its branch, and is moved along it or
+  to its other side until it clears every branch, node, leaf and value; the deepest are written
+  first, and any left out for lack of room are counted in a warning.
+- `Node.support` reads the support of the branch above a node from its name, as tree programs write
+  it: `100`, `0.98`, or `88.5/100` (IQ-TREE's SH-aLRT and bootstrap), of which it takes the last.
 
 ### Fixed
 - `branch_markers` names a key that is not in the tree in its `ValueError`, even when the key is not
