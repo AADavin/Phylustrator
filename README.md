@@ -72,27 +72,27 @@ named nodes. `clades` takes that table as it is:
 ```python
 tree = ph.trees.read("family.nwk")
 
-(ph.trees.plot(tree, layout="unrooted", daylight=True)
+(ph.trees.plot(tree, layout="unrooted", style=ph.Style(branch_width=0.7))
  + ph.trees.clades("groups.tsv", columns=("tip", "family"))
  + ph.trees.node_dots(marked, color="#E5533D", stroke="#333333")
  + ph.trees.scale_bar()).save("family.png")
 ```
 
-![An unrooted tree of 282 tips in eight groups, each shaded as a fan and named outside the tree](https://raw.githubusercontent.com/AADavin/Phylustrator/main/docs/img/clades.png)
+![An unrooted tree of 282 tips in eight groups, each shaded as a leaf and named outside the tree](https://raw.githubusercontent.com/AADavin/Phylustrator/main/docs/img/clades.png)
 
-Each group is shaded as a fan from its own crown, under the branches, and its name is written
-outside the tree with a leader line back to the fan. The table can also be a `{tip: group}` or a
-`{group: [tips]}` dict.
+Each group is shaded as a leaf under the branches: a point at its crown, straight sides, a round
+end and a thin dark outline. Its name goes outside the tree, with a leader line back to the leaf.
+The table can also be a `{tip: group}` or a `{group: [tips]}` dict.
 
+- Use the equal-angle layout, `layout="unrooted"` without `daylight`. It gives each group a slice
+  of the circle, so a group is a narrow broom and its leaf covers no one else's branches.
 - A group is looked for on **both sides of every branch**, because a tree written by a program has
-  a root that means nothing. A group that straddles it is still one fan.
-- A group gets a fan when one clean side of one branch holds more than half of its tips (`most=`).
+  a root that means nothing. A group that straddles it is still one leaf.
+- A group gets a leaf when one clean side of one branch holds more than half of its tips (`most=`).
   The tips left outside are counted in a warning.
-- A group scattered over the tree gets no fan, and the warning names it. No fan could show it
-  without covering tips that are not its own. Colour its branches or mark its tips instead.
-- No fan covers another group's branches. Where a neighbour lies across a group's open side, the
-  fan hugs the group's own branches there.
-- `palette={group: colour}` colours some fans and their names, `labels={group: text}` renames
+- A group scattered over the tree gets no leaf, and the warning names it. Colour its branches or
+  mark its tips instead.
+- `palette={group: colour}` colours some leaves and their names, `labels={group: text}` renames
   them, and `labels=False` leaves them out. The unrooted and radial layouts are supported.
 
 ## One page, several figures
