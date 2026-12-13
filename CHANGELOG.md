@@ -15,12 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   on both sides of every branch, because a tree written by a program has a root that means nothing,
   and a group straddling it is still one clean split. A group gets a leaf when one clean side holds
   more than `most` of its tips, half by default; the tips left outside are counted in a warning, and
-  a group too scattered for any leaf gets none and is named in the same warning. A leaf is one
+  a group too scattered for any leaf is named with a thin bracket on its biggest clean piece,
+  bowed outward like `(`, and the warning says how much of the group that piece holds
+  (`scattered="none"` leaves such groups out). A leaf is one
   smooth shape with a thin dark outline — a point at the crown, straight sides, a round end — and
   holds every branch of its group. On the equal-angle layout it covers no other group's tips; any
   it does cover are counted in the warning. Each name goes in line with its leaf, or a little to one
-  side, at the nearest place that clears every node, leaf, name and leader line, with a leader line
-  back to the rim; it claims its room so the page grows to fit it. Leaves are drawn under the
+  side, at the nearest place that clears every node, leaf, name and leader line, and whose leader
+  crosses no other group's leaf if any place allows it, with a leader line back to the rim; it claims its room so the page grows to fit it. Leaves are drawn under the
   branches, through a new hook any layer can use: a `behind` part, drawn before the tree's own
   branches. Refs #124.
 - `support(min)` writes support values on the deep branches of a tree, on every layout. A branch is
@@ -32,8 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Node.support` reads the support of the branch above a node from its name, as tree programs write
   it: `100`, `0.98`, or `88.5/100` (IQ-TREE's SH-aLRT and bootstrap), of which it takes the last.
 - `arrows({target: count})` points a short arrow at each target, with its count written at the
-  tail: "this many of them are here". A target is a tip, an internal node's name, or a list of tips;
-  the arrow points at the outermost of them and comes in from outside the tree, or all in one
+  tail: "this many of them are here". A target is a tip, an internal node's name, a group that `clades`
+  shows on the same figure (its leaf, not its strays, or the piece its bracket marks), or a list of
+  these; the arrow points at the outermost of them and comes in from outside the tree, or all in one
   direction with `angle=`. An arrow whose count would land on a node, a name or another arrow is
   turned, then lengthened, until it is clear; one that finds no clear place is counted in a warning.
 - `inset(tips, label=...)` draws the whole tree again, small and grey, in a corner, with `tips` as

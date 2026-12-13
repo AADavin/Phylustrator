@@ -13,7 +13,7 @@ import warnings
 import pytest
 
 from phylustrator import Style
-from phylustrator.trees import arrows, inset, loads, plot, scale_bar, tip_labels
+from phylustrator.trees import arrows, clades, inset, loads, plot, scale_bar, tip_labels
 
 _NWK = ("(((a1:1,a2:1)A:1,(a3:1,a4:1):1):2,((b1:1,b2:1):1,(b3:1,b4:1):1):2,"
         "(((c1:1,c2:1):1,(c3:1,c4:1):1):1,((d1:1,d2:1):1,(d3:1,d4:1):1):1):2);")
@@ -92,6 +92,52 @@ def test_a_clade_or_a_list_is_aimed_at_its_outermost_tip():
         assert min(math.dist(t, where[far]) for t in tips) == pytest.approx(7.0, abs=0.01)
 
 
+_GROUPS = {f"{g}{i}": g.upper() + "-group" for g in "abcd" for i in range(1, 5)}
+
+
+def _at_outermost(tip, tips, root):
+    """Whether an arrow's point is ``gap`` short of one of the tips furthest from the root — the
+    layout is symmetric, so two tips can tie."""
+    reach = max(math.dist(p, root) for p in tips)
+    far = [p for p in tips if math.dist(p, root) > reach - 0.5]
+    return any(abs(math.dist(tip, p) - 7.0) < 0.01 for p in far)
+
+
+def test_a_group_of_clades_is_a_target_by_its_name():
+    """With clades() on the figure, an arrow takes a group's name and points at the outermost tip
+    of its leaf."""
+    fig = _figure(clades(_GROUPS), arrows({"C-group": 12}))
+    (tip, _), = _arrows(_svg(fig))
+    where, root = _where(fig), _root(fig)
+    assert _at_outermost(tip, [where[f"c{i}"] for i in range(1, 5)], root)
+
+
+def test_a_group_is_aimed_at_its_leaf_not_at_its_strays():
+    """B has its leaf on b1-b4 and two strays in A's corner, which lie further out. The arrow is
+    for the leaf the reader sees."""
+    nwk = _NWK.replace("a1:1", "a1:4")                   # a stray far out on a long branch
+    groups = dict(_GROUPS, a1="B-group", a2="B-group")
+    fig = _figure(clades(groups), arrows({"B-group": 4}), nwk=nwk)
+    (tip, _), = _arrows(_svg(fig))
+    where, root = _where(fig, nwk), _root(fig)
+    assert max(math.dist(where[n], root) for n in ("a1", "a2")) > max(
+        math.dist(where[f"b{i}"], root) for i in range(1, 5))
+    assert _at_outermost(tip, [where[f"b{i}"] for i in range(1, 5)], root)
+
+
+def test_a_scattered_group_is_aimed_at_the_piece_its_bracket_marks():
+    groups = dict(_GROUPS, a1="B-group", a2="B-group")      # B: b1-b4 here, a1-a2 elsewhere
+    fig = _figure(clades(groups, most=0.7), arrows({"B-group": 4}))
+    (tip, _), = _arrows(_svg(fig))
+    where, root = _where(fig), _root(fig)
+    assert _at_outermost(tip, [where[f"b{i}"] for i in range(1, 5)], root)
+
+
+def test_a_group_name_without_clades_is_refused():
+    with pytest.raises(ValueError, match="neither a node of the tree nor a group"):
+        _figure(arrows({"C-group": 1})).as_svg()
+
+
 def test_none_draws_the_arrow_without_a_count():
     svg = _figure(arrows({"c3": None})).as_svg()
     assert len(_arrows(svg)) == 1 and not _counts(svg)
@@ -121,7 +167,7 @@ def test_an_arrow_with_no_clear_place_is_said():
 
 
 def test_unknown_names_and_an_empty_dict_are_refused():
-    with pytest.raises(ValueError, match="1 name\\(s\\) not in the tree: zz"):
+    with pytest.raises(ValueError, match="1 name\\(s\\) are neither a node of the tree nor a group that clades\\(\\) shows: zz"):
         _figure(arrows({("a1", "zz"): 1})).as_svg()
     with pytest.raises(ValueError, match="at least one entry"):
         arrows({})

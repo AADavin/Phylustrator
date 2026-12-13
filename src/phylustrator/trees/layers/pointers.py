@@ -51,7 +51,8 @@ def arrows(targets: dict, *, color: str = "#EBC915", stroke: str | None = "#A88E
     """Point an arrow at each target, with its count written at the arrow's tail. Returns a layer.
 
     ``targets`` is ``{target: count}``. A target is a tip's name, an internal node's name (its
-    clade), or a list of tip names; the arrow points at the one of them furthest out from the
+    clade), the name of a group that a :func:`clades` layer on the same figure shows (its leaf, or
+    the piece its bracket marks), or a list of any of these; the arrow points at the one of them furthest out from the
     middle of the tree, ``gap`` pixels short of it — clear of a dot drawn on it — the end of the clade, where a reader looks. The
     count is any number or text; ``None`` draws the arrow alone.
 
@@ -72,21 +73,30 @@ def arrows(targets: dict, *, color: str = "#EBC915", stroke: str | None = "#A88E
         for n in tree.walk():
             if n.name:
                 by_name.setdefault(n.name, n)
+        # the groups a clades() layer on this figure shows, by name: the tips of each one's leaf,
+        # or of the piece its bracket marks
+        shown: dict = {}
+        for plan in canvas.__dict__.get("_clade_plans", {}).values():
+            shown.update(plan.get("members", {}))
+        leaf_of = {n.name: n for n in tree.leaves}
         missing, aims = [], []
         for key, count in targets.items():
             names = [key] if isinstance(key, str) else list(key)
             tips = []
             for name in names:
                 node = by_name.get(name)
-                if node is None:
-                    missing.append(str(name))
-                else:
+                if node is not None:
                     tips += _leaves_of(node)
+                elif name in shown:
+                    tips += [leaf_of[t] for t in shown[name] if t in leaf_of]
+                else:
+                    missing.append(str(name))
             if tips:
                 aims.append((tips, count))
         if missing:
-            shown = ", ".join(missing[:5]) + (", …" if len(missing) > 5 else "")
-            raise ValueError(f"arrows: {len(missing)} name(s) not in the tree: {shown}")
+            listed = ", ".join(missing[:5]) + (", …" if len(missing) > 5 else "")
+            raise ValueError(f"arrows: {len(missing)} name(s) are neither a node of the tree nor a "
+                             f"group that clades() shows: {listed}")
 
         pts = {id(n): (canvas.px(layout.x(n)), canvas.py(layout.y(n))) for n in tree.walk()}
         xs = [p[0] for p in pts.values()]

@@ -140,7 +140,7 @@ def _choose(tree, assign, unrooted: bool, most: float):
                 strays[group] = n - pick[3]
         else:
             held = pick[3] if pick else 0
-            scattered[group] = (held, n)
+            scattered[group] = (held, n, pick)
     return fans, strays, scattered
 
 
@@ -348,6 +348,44 @@ def _leaf(points, crown, pad: float):
     return " ".join(d), outline, mid, _rim(outline, crown, mid)
 
 
+def _bracket(tips, crown, gap: float = 6.0):
+    """A bracket just past a few tips, bowed outward like ``(``: its SVG path, its points, the
+    angle it faces, and its middle, where a leader line meets it.
+
+    It runs across the direction the tips lie in from their crown, as wide as they are, at the
+    distance of the furthest of them plus ``gap``."""
+    cx = sum(x for x, _ in tips) / len(tips)
+    cy = sum(y for _, y in tips) / len(tips)
+    ux, uy = cx - crown[0], cy - crown[1]
+    r = math.hypot(ux, uy)
+    if r < 1e-6:
+        ux, uy, r = 1.0, 0.0, 1.0
+    ux, uy = ux / r, uy / r
+    vx, vy = -uy, ux
+    along = [(x - crown[0]) * ux + (y - crown[1]) * uy for x, y in tips]
+    across = [(x - crown[0]) * vx + (y - crown[1]) * vy for x, y in tips]
+    lo, hi = min(across) - 3.0, max(across) + 3.0
+    if hi - lo < 8.0:
+        mid_b = (lo + hi) / 2
+        lo, hi = mid_b - 4.0, mid_b + 4.0
+    depth = max(along) + gap
+    bow = min(0.25 * (hi - lo), 8.0)
+
+    def at(a, b):
+        return (crown[0] + ux * a + vx * b, crown[1] + uy * a + vy * b)
+
+    start, control, end = at(depth, lo), at(depth + 2 * bow, (lo + hi) / 2), at(depth, hi)
+    points = []
+    for k in range(11):
+        s = k / 10
+        m = 1 - s
+        points.append((m * m * start[0] + 2 * m * s * control[0] + s * s * end[0],
+                       m * m * start[1] + 2 * m * s * control[1] + s * s * end[1]))
+    d = (f"M{start[0]:.2f},{start[1]:.2f} Q{control[0]:.2f},{control[1]:.2f} "
+         f"{end[0]:.2f},{end[1]:.2f}")
+    return d, points, math.atan2(uy, ux), points[5]
+
+
 def _inside(x, y, polygon) -> bool:
     hit = False
     j = len(polygon) - 1
@@ -408,6 +446,23 @@ def _hits(box, points, polygons, clear: float = 5.0) -> bool:
     return False
 
 
+def _cuts(a, b, polygon) -> bool:
+    """Whether the segment from ``a`` to ``b`` crosses an edge of ``polygon``."""
+    xs = [x for x, _ in polygon]
+    ys = [y for _, y in polygon]
+    if (max(a[0], b[0]) < min(xs) or min(a[0], b[0]) > max(xs)
+            or max(a[1], b[1]) < min(ys) or min(a[1], b[1]) > max(ys)):
+        return False
+
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    for i in range(len(polygon)):
+        c, d = polygon[i - 1], polygon[i]
+        if side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0:
+            return True
+    return False
+
+
 def _crosses(a, b, box) -> bool:
     """Whether the segment from ``a`` to ``b`` passes through ``box``."""
     x0, y0, x1, y1 = box
@@ -423,7 +478,8 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
            opacity: float = 1.0, stroke: str | None = "#2B2B2B", stroke_width: float = 0.7,
            most: float = 0.5, pad: float = 3.0, labels=True, label_size: float | None = None,
            label_color: str | None = None, gap: float = 14.0, leader_color: str = "#9a9a9a",
-           leader_width: float = 0.8, quiet: bool = False):
+           leader_width: float = 0.8, scattered: str = "bracket", bracket_color: str = "#8a8a8a",
+           bracket_width: float = 1.0, quiet: bool = False):
     """Shade each named group of tips as a leaf and name it outside the tree. Returns a layer.
 
     ``groups`` is ``{tip: group}``, ``{group: [tips]}``, or the path to a TSV or CSV of tips and
@@ -445,11 +501,20 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
     writes none, and ``labels={group: text}`` writes something else, leaving out any group the dict
     does not name. A group of a single tip gets its name and leader but no leaf.
 
+    A group too scattered for a leaf is still named. Its biggest clean piece — the branch holding
+    the most of its tips and no one else's — gets a thin bracket just past those tips, bowed outward
+    like ``(``, and the name goes beside it with a leader line, placed as a leaf's name is.
+    ``scattered="none"`` leaves such groups out.
+
     What could not be shown cleanly is said in one warning, by group: the tips left outside a group's
-    leaf, the groups too scattered for a leaf at all, and any tip of another group a leaf covers. ``quiet=True`` says nothing.
+    leaf, the scattered groups and how much of each its bracket holds, and any tip of another group a
+    leaf covers. ``quiet=True`` says nothing.
 
     Round layouts only — ``unrooted`` and ``radial``. A rectangular tree's clades are boxes, which
     :func:`highlight_clade` draws."""
+    if scattered not in ("bracket", "none"):
+        raise ValueError(f"clades: scattered is 'bracket' or 'none', not {scattered!r}")
+    scattered_as = scattered
     if not 0.0 <= most < 1.0:
         raise ValueError("clades: most is a share of a group's tips, at least 0 and below 1")
     token = object()
@@ -490,9 +555,25 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
             hit = sum(1 for n in tree.leaves if id(n) not in own and _inside(*px[id(n)], outline))
             if hit:
                 covered[group] = hit
+        members = {}
+        for group, (base, cut, which, held) in fans.items():
+            away = cut.parent if which == "below" else cut
+            members[group] = [n.name for n in _reach(base, away) if n.is_leaf]
+        brackets = {}
+        if scattered_as == "bracket":
+            for group, (held, n, pick) in scattered.items():
+                if pick is None:
+                    continue
+                base, cut, which, _ = pick
+                away = cut.parent if which == "below" else cut
+                piece = [n for n in _reach(base, away) if n.is_leaf]
+                d, points, mid, rim = _bracket([px[id(leaf)] for leaf in piece], px[id(base)])
+                brackets[group] = (d, points, mid, rim, held)
+                members[group] = [leaf.name for leaf in piece]
         if not quiet:
-            _warn(missing, strays, scattered, covered)
-        state[token] = {"shapes": shapes, "points": list(px.values())}
+            _warn(missing, strays, scattered, covered, bracketed=bool(brackets))
+        state[token] = {"shapes": shapes, "brackets": brackets, "members": members,
+                        "points": list(px.values())}
         return state[token]
 
     def behind(canvas, tree, layout, style):
@@ -504,19 +585,24 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
 
     def layer(canvas, tree, layout, style):
         drawn = plan(canvas, tree, layout, style)
+        for d, _, _, _, _ in drawn["brackets"].values():
+            canvas.raw_path(d, stroke=bracket_color, stroke_width=bracket_width)
         if not labels:
             return
         said = labels if isinstance(labels, dict) else None
         fs = label_size if label_size is not None else style.font_size
         family = style.label_family or style.font_family
         polygons = [s[1] for s in drawn["shapes"].values() if s[1] is not None]
+        polygons += [b[1] for b in drawn["brackets"].values()]
         points = drawn["points"]
         xs = [x for x, _ in points]
         ys = [y for _, y in points]
         centre = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
         placed: list[tuple] = []        # (box, leader)
         # the biggest fans first, so the names that matter most get the places nearest their fans
-        order = sorted(drawn["shapes"].items(), key=lambda kv: -kv[1][4])
+        order = sorted(list(drawn["shapes"].items()) + list(drawn["brackets"].items()),
+                       key=lambda kv: -kv[1][4])
+        others = [(g, s[1]) for g, s in order if s[1] is not None]
         for group, (_, _, mid, rim, _) in order:
             text = said.get(group) if said is not None else group
             if not text:
@@ -528,7 +614,8 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
             wide = text_width(text, family=family, size=fs)
             best = None
             # straight out from the leaf first, then a little to either side: the nearest clear
-            # place wins, so a crowded name moves sideways rather than out on a long leader
+            # place wins, so a crowded name moves sideways rather than out on a long leader, and
+            # one whose leader would cross another group's leaf loses to any that does not
             for turn in (0, 6, -6, 12, -12, 18, -18, 26, -26, 35, -35):
                 a = mid + math.radians(turn)
                 ux, uy = math.cos(a), math.sin(a)
@@ -544,9 +631,12 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
                         break
                     dist += 3.0
                 cost = dist + abs(turn) * 1.5
+                # a leader drawn across another group's leaf reads as pointing at it
+                if any(g != group and _cuts((ax, ay), (lx, ly), poly) for g, poly in others):
+                    cost += 10000.0
                 if best is None or cost < best[0]:
                     best = (cost, lx, ly, ux, uy, anchor, box)
-                if turn == 0 and dist <= gap + 6:
+                if turn == 0 and cost <= gap + 6:
                     break
             _, lx, ly, ux, uy, anchor, box = best
             placed.append((box, ((ax, ay), (lx, ly))))
@@ -561,13 +651,19 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
     return layer
 
 
-def _warn(missing, strays, scattered, covered) -> None:
+def _warn(missing, strays, scattered, covered, bracketed: bool = False) -> None:
     said = []
     if scattered:
         parts = [f"{g} ({held} of {n} in its best clean branch)" if held else f"{g} (no clean branch)"
-                 for g, (held, n) in sorted(scattered.items(), key=lambda kv: -kv[1][1])]
-        said.append(f"{len(scattered)} group(s) are too scattered over the tree for a leaf and get "
-                    f"none: {', '.join(parts)}. Colour their branches or mark their tips instead.")
+                 for g, (held, n, _) in sorted(scattered.items(), key=lambda kv: -kv[1][1])]
+        if bracketed:
+            said.append(f"{len(scattered)} group(s) are too scattered over the tree for a leaf; each "
+                        f"is named with a bracket on its best clean branch: {', '.join(parts)}. "
+                        f"Mark their tips to show the rest.")
+        else:
+            said.append(f"{len(scattered)} group(s) are too scattered over the tree for a leaf and "
+                        f"get none: {', '.join(parts)}. Colour their branches or mark their tips "
+                        f"instead.")
     if strays:
         parts = [f"{g} {n}" for g, n in sorted(strays.items(), key=lambda kv: -kv[1])]
         said.append(f"Tips outside their group's leaf: {', '.join(parts)}.")
