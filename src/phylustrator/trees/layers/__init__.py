@@ -10,6 +10,7 @@ from .clades import highlight_clade
 from .coloring import color_branches, color_history, color_lanes
 from .dots import node_dots
 from .events import branch_events
+from .groups import clades
 from .guides import colorbar, legend, note, scale_bar, time_axis, time_marker, title
 from .halves import node_halves
 from .intervals import node_intervals
@@ -28,6 +29,7 @@ __all__ = [
     "node_labels",
     "tip_track",
     "tip_bars",
+    "clades",
     "ring",
     "rubberband",
     "branch_events",

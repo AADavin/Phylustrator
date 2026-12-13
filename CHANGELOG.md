@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `clades(groups)` shades named groups of tips as fans and names them outside the tree, on the
+  unrooted and radial layouts: the figure of a gene family with its subfamilies marked. `groups` is
+  the table a gene tree comes with — `{tip: group}`, `{group: [tips]}`, or the path to a TSV or CSV,
+  with `columns=` naming the two columns — so no node has to be named first. A group is looked for
+  on both sides of every branch, because a tree written by a program has a root that means nothing,
+  and a group straddling it is still one clean split. A group gets a fan when one clean side holds
+  more than `most` of its tips, half by default; the tips left outside are counted in a warning, and
+  a group too scattered for any fan gets none and is named in the same warning. No fan covers
+  another group's branches: where a neighbour lies across a group's open side, the fan splits at
+  the crown and hugs the group's own branches there, drawn as one shape with one outline. Each name
+  is pushed out along its fan's direction until it clears every branch, fan and name, with a leader
+  line back to the rim, and claims its room so the page grows to fit it. Fans are drawn under the
+  branches, through a new hook any layer can use: a `behind` part, drawn before the tree's own
+  branches. Refs #124.
+
 ### Fixed
 - `branch_markers` names a key that is not in the tree in its `ValueError`, even when the key is not
   a string such as `None`; it used to fail with a `TypeError` while building the message (#126,
