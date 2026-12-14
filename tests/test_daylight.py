@@ -247,3 +247,104 @@ def test_the_layouts_that_have_no_daylight_to_share_refuse_it():
     for layout in ("rectangular", "radial", "diagonal"):
         with pytest.raises(ValueError, match="no daylight to share out"):
             plot(_ladder(3), layout=layout, daylight=True)
+
+
+# --- daylight="backbone": spread the backbone, keep each family's shape ---------------------------
+
+
+def _families(k=10, size=8):
+    """A long backbone of ``k`` families. Each family is a caterpillar of ``size`` tips, so no node
+    inside it has three sides of any size — the shape of a gene family hanging off a backbone."""
+    rng = random.Random(3)
+
+    def family(i):
+        nwk = f"f{i}t0:{rng.uniform(0.2, 1):.3f}"
+        for j in range(1, size):
+            nwk = f"({nwk},f{i}t{j}:{rng.uniform(0.2, 1):.3f}):{rng.uniform(0.05, 0.3):.3f}"
+        return nwk
+
+    nwk = family(0)
+    for i in range(1, k):
+        nwk = f"({nwk},{family(i)}):0.5"
+    return loads(nwk + ";")
+
+
+def _members(tree, i):
+    """The nodes of family ``i``: those whose every tip belongs to it."""
+    def tips(node):
+        return [node] if node.is_leaf else [t for c in node.children for t in tips(c)]
+    return [n for n in tree.walk() if all(t.name.startswith(f"f{i}t") for t in tips(n))]
+
+
+def _need(layout, tree, aspect):
+    xs = [layout.coords[n][0] for n in tree.walk()]
+    ys = [layout.coords[n][1] for n in tree.walk()]
+    return max((max(xs) - min(xs)) / aspect, max(ys) - min(ys))
+
+
+def test_backbone_moves_each_family_as_one_piece():
+    """Every distance inside a family is what equal-angle drew. Full equal-daylight changes them:
+    it turns the nodes inside a family too, which fans it open."""
+    tree = _families()
+    flat, backbone, full = (unrooted(tree), unrooted(tree, daylight="backbone"),
+                            unrooted(tree, daylight=True))
+    opened = 0.0
+    for i in range(10):
+        inside = _members(tree, i)
+        for a, b in itertools.combinations(inside, 2):
+            was = math.dist(flat.coords[a], flat.coords[b])
+            assert math.dist(backbone.coords[a], backbone.coords[b]) == pytest.approx(was, abs=1e-9)
+            opened = max(opened, abs(math.dist(full.coords[a], full.coords[b]) - was))
+    assert opened > 0.1
+
+
+def test_backbone_spreads_the_tree_over_the_circle():
+    tree = _families()
+    _, flat_gap = _shape(unrooted(tree), tree)
+    _, gap = _shape(unrooted(tree, daylight="backbone"), tree)
+    assert flat_gap > 60.0
+    assert gap < flat_gap / 2
+
+
+@pytest.mark.parametrize("tips,seed", [(120, 1), (250, 1)])
+def test_backbone_never_draws_one_branch_across_another(tips, seed):
+    tree = _grown(tips, seed)
+    assert _crossings(tree, unrooted(tree, daylight="backbone")) == 0
+
+
+@pytest.mark.parametrize("aspect", [0.5, 1.0, 2.0])
+def test_backbone_turns_the_drawing_to_fill_the_page(aspect):
+    """No other angle needs less scaling down to fit a page of that shape."""
+    tree = _families()
+    layout = unrooted(tree, daylight="backbone", aspect=aspect)
+    need = _need(layout, tree, aspect)
+    for degree in range(0, 180, 3):
+        a = math.radians(degree)
+        turned = {n: (x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a))
+                  for n, (x, y) in layout.coords.items()}
+        xs = [turned[n][0] for n in tree.walk()]
+        ys = [turned[n][1] for n in tree.walk()]
+        assert need <= max((max(xs) - min(xs)) / aspect, max(ys) - min(ys)) + 1e-9
+
+
+def test_plot_hands_the_page_shape_to_the_backbone_turn():
+    """The same tree comes out wider on a wide page and taller on a tall one. It is nearly round,
+    so the difference is small: 1.17, 0.98 and 0.85 wide per unit of height."""
+    tree = _families()
+
+    def ratio(width, height):
+        fig = plot(tree, layout="unrooted", daylight="backbone",
+                   style=Style(width=width, height=height))
+        xs, ys = [t.x for t in fig.geometry().tips], [t.y for t in fig.geometry().tips]
+        return (max(xs) - min(xs)) / (max(ys) - min(ys))
+    assert ratio(1000, 500) > ratio(800, 800) + 0.1 > ratio(500, 1000) + 0.2
+
+
+def test_backbone_refuses_other_words_and_a_flat_page():
+    tree = _families()
+    with pytest.raises(ValueError, match="True, a number of rounds, or 'backbone'"):
+        unrooted(tree, daylight="spread")
+    with pytest.raises(ValueError, match="aspect= is the page's width over its height"):
+        unrooted(tree, daylight="backbone", aspect=0)
+    with pytest.raises(ValueError, match="daylight= is the equal-daylight refinement"):
+        plot(tree, daylight="backbone")

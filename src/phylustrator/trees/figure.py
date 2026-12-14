@@ -130,7 +130,7 @@ class Figure:
     def __init__(self, tree: Tree, *, layout: str = "rectangular", stem: bool = True,
                  style: Style | None = None, dashed=None, skeleton: bool = True,
                  cladogram: bool = False, orientation: str = "right", align_tips: bool = False,
-                 cut: float | None = None, daylight: bool | int = False,
+                 cut: float | None = None, daylight: bool | int | str = False,
                  layers: tuple[Layer, ...] = ()) -> None:
         if layout not in _LAYOUTS:
             raise ValueError(f"unknown layout {layout!r}; choose from {sorted(_LAYOUTS)}")
@@ -210,6 +210,9 @@ class Figure:
             extra["align_tips"] = self.align_tips
         if self.layout in _DAYLIGHT:
             extra["daylight"] = self.daylight
+            if self.daylight == "backbone":
+                # turned to fill the page, so it needs the page's shape
+                extra["aspect"] = self.style.width / self.style.height
         self._layout = _LAYOUTS[self.layout](self.tree, stem=self.stem, cladogram=self.cladogram,
                                              cut=self.cut, **extra)
         return self._layout
@@ -367,7 +370,7 @@ def plot(tree: Tree, *, layout: str = "rectangular", stem: bool = True,
          style: Style | None = None, dashed=None, skeleton: bool = True,
          cladogram: bool = False, orientation: str = "right",
          align_tips: bool = False, cut: float | None = None,
-         daylight: bool | int = False) -> Figure:
+         daylight: bool | int | str = False) -> Figure:
     """Start a figure for ``tree``. Add layers with ``+``, then :meth:`Figure.save`. ``dashed`` is an
     optional set of node names whose branches are drawn dashed (e.g. extinct lineages). Set
     ``skeleton=False`` when a colouring layer paints every branch itself (so dashed branches are not
@@ -390,6 +393,8 @@ def plot(tree: Tree, *, layout: str = "rectangular", stem: bool = True,
     ``daylight=True`` spreads an **unrooted** tree over the whole circle, by Felsenstein's
     equal-daylight refinement. Equal-angle alone measures every wedge at the root, so a tree with a
     long backbone bends into a half circle and leaves one side of the picture empty.
+    ``daylight="backbone"`` spreads only the backbone, so each family keeps its equal-angle shape,
+    and turns the drawing to fill the page — the one to use with :func:`clades`.
 
     ``cut`` caps every branch at that length. One branch of 10 in a tree whose others are 0.1 to 1
     sets the scale and collapses the rest, which is what a gene tree with a capped branch looks
