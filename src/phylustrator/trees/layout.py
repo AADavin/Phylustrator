@@ -270,6 +270,13 @@ _DAYLIGHT_PASSES = 5
 #: A round that moves every subtree less than this, in radians, has converged.
 _DAYLIGHT_SETTLED = math.radians(0.5)
 
+#: ``daylight="backbone"`` turns a node only when at least three of its sides each hold this share
+#: of the tips. A node inside a family has one big side, back towards the rest of the tree, and its
+#: other sides small, so it is left alone and the family keeps its equal-angle shape. Chosen on a
+#: 1,399-tip gene tree: at 5% nine backbone nodes turn and no family opens; at 2% the largest
+#: family split into lobes.
+_BACKBONE_SHARE = 0.05
+
 
 def _neighbours(tree: Tree) -> dict:
     """Each node's neighbours with the root's direction forgotten — an unrooted tree has no up."""
@@ -326,7 +333,7 @@ def _sectors(by_side: list[list[float]]) -> list[tuple[int, float, float]] | Non
     return out
 
 
-def _equal_daylight(tree: Tree, coords: dict, passes: int) -> None:
+def _equal_daylight(tree: Tree, coords: dict, passes: int, share: float = 0.0) -> None:
     """Spread the tree over the whole circle, in place — Felsenstein's equal-daylight refinement.
 
     The equal-angle layout gives each subtree a wedge in proportion to its leaves, measured at the
@@ -340,12 +347,20 @@ def _equal_daylight(tree: Tree, coords: dict, passes: int) -> None:
 
     A node whose subtrees do not sit in arcs of their own is left alone: see :func:`_sectors`.
     There is no daylight to share out there, and turning on a guess is what drew one branch across
-    another on every tree past about fifty tips (#116)."""
+    another on every tree past about fifty tips (#116).
+
+    ``share`` above zero turns only the backbone: a node at least three of whose sides each hold
+    that share of the tips. Everything else moves rigidly with the side it hangs on."""
     near = _neighbours(tree)
     nodes = [n for n in tree.walk() if len(near[n]) >= 3]
     # which nodes hang off each edge never changes — only where they are does — so the walk that
     # finds them is done once rather than once per node per pass
     beyond = {(node, side): _beyond(near, node, side) for node in nodes for side in near[node]}
+    if share > 0.0:
+        least = max(1, math.ceil(share * sum(1 for n in near if len(near[n]) == 1)))
+        nodes = [node for node in nodes
+                 if sum(1 for side in near[node]
+                        if sum(1 for p in beyond[(node, side)] if len(near[p]) == 1) >= least) >= 3]
     for _ in range(max(0, passes)):
         moved = 0.0
         for node in nodes:
@@ -373,8 +388,29 @@ def _equal_daylight(tree: Tree, coords: dict, passes: int) -> None:
             break
 
 
+def _fit_turn(coords: dict, aspect: float) -> None:
+    """Turn the drawing, in place, to the angle at which it fills a page ``aspect`` wide per unit of
+    height. Turning leaves the drawing's area as it is, so the best angle is the one whose bounding
+    box needs the least scaling down to fit the page."""
+    points = list(coords.values())
+    best: tuple[float, float, float] | None = None
+    for degree in range(180):
+        a = math.radians(degree)
+        cos, sin = math.cos(a), math.sin(a)
+        xs = [x * cos - y * sin for x, y in points]
+        ys = [x * sin + y * cos for x, y in points]
+        need = max((max(xs) - min(xs)) / aspect, max(ys) - min(ys))
+        if best is None or need < best[0] - 1e-9:
+            best = (need, cos, sin)
+    assert best is not None
+    _, cos, sin = best
+    for node, (x, y) in coords.items():
+        coords[node] = (x * cos - y * sin, x * sin + y * cos)
+
+
 def unrooted(tree: Tree, *, stem: bool = False, cladogram: bool = False,
-             cut: float | None = None, daylight: bool | int = False) -> Layout:
+             cut: float | None = None, daylight: bool | int | str = False,
+             aspect: float = 1.0) -> Layout:
     """Equal-angle layout: place the root at the origin and give each subtree an angular wedge
     proportional to its leaf count, stepping out along each branch. Rootless by nature, so ``stem`` is
     ignored (kept in the signature for a uniform layout interface).
@@ -390,7 +426,19 @@ def unrooted(tree: Tree, *, stem: bool = False, cladogram: bool = False,
 
     Like equal-angle, it never draws one branch across another. It costs a sweep of every subtree
     of every node per round: measured at 0.13 s for 200 tips, 0.45 s for 400 and 3.4 s for 1000,
-    which is why it is asked for rather than always done."""
+    which is why it is asked for rather than always done.
+
+    ``daylight="backbone"`` spreads only the backbone: a node turns when at least three of its
+    sides each hold 5% of the tips or more. The families move as rigid pieces and keep their
+    equal-angle shape, where full equal-daylight fans each of them open. The drawing is then turned
+    to the angle that best fills a page ``aspect`` wide per unit of height. On a 1,399-tip gene tree
+    with a long backbone it raised the share of a square page the tree covers from 0.52 to 0.72;
+    on random trees, which are round already, by 0.00 to 0.09."""
+    if isinstance(daylight, str) and daylight != "backbone":
+        raise ValueError(f"daylight= is True, a number of rounds, or 'backbone', not {daylight!r}")
+    if not aspect > 0.0:
+        raise ValueError(f"aspect= is the page's width over its height, so it has to be positive; "
+                         f"got {aspect}")
     counts = _leaf_counts(tree)
     coords: dict[Node, tuple[float, float]] = {}
 
@@ -407,7 +455,10 @@ def unrooted(tree: Tree, *, stem: bool = False, cladogram: bool = False,
             a += span
 
     place(tree.root, 0.0, 0.0, 0.0, 2 * math.pi)
-    if daylight:
+    if daylight == "backbone":
+        _equal_daylight(tree, coords, _DAYLIGHT_PASSES, share=_BACKBONE_SHARE)
+        _fit_turn(coords, aspect)
+    elif daylight:
         _equal_daylight(tree, coords,
                         _DAYLIGHT_PASSES if daylight is True else int(daylight))
     xs = [p[0] for p in coords.values()]

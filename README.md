@@ -72,7 +72,7 @@ named nodes. `clades` takes that table as it is:
 ```python
 tree = ph.trees.read("family.nwk")
 
-(ph.trees.plot(tree, layout="unrooted", style=ph.Style(branch_width=0.7))
+(ph.trees.plot(tree, layout="unrooted", daylight="backbone", style=ph.Style(branch_width=0.7))
  + ph.trees.clades("groups.tsv", columns=("tip", "family"))
  + ph.trees.node_dots(marked, color="#E5533D", stroke="#333333")
  + ph.trees.support(95)
@@ -87,8 +87,11 @@ Each group is shaded as a leaf under the branches: a point at its crown, straigh
 end and a thin dark outline. Its name goes outside the tree, with a leader line back to the leaf.
 The table can also be a `{tip: group}` or a `{group: [tips]}` dict.
 
-- Use the equal-angle layout, `layout="unrooted"` without `daylight`. It gives each group a slice
-  of the circle, so a group is a narrow broom and its leaf covers no one else's branches.
+- Use the equal-angle layout, `layout="unrooted"`. It gives each group a slice of the circle, so
+  a group is a narrow broom and its leaf covers no one else's branches.
+- Add `daylight="backbone"` when the tree bends into a half circle. It spreads only the backbone,
+  so each group keeps its shape, and turns the drawing to fill the page. Plain `daylight=True`
+  fans every group open, and the leaves start to cover each other.
 - A group is looked for on **both sides of every branch**, because a tree written by a program has
   a root that means nothing. A group that straddles it is still one leaf.
 - A group gets a leaf when one clean side of one branch holds more than half of its tips (`most=`).

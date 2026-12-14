@@ -670,7 +670,8 @@ def _warn(missing, strays, scattered, covered, bracketed: bool = False) -> None:
     if covered:
         parts = [f"{g} {n}" for g, n in sorted(covered.items(), key=lambda kv: -kv[1])]
         said.append(f"Leaves that cover tips of other groups: {', '.join(parts)}. On "
-                    f"layout='unrooted' without daylight each group has a slice of its own.")
+                    f"layout='unrooted' without daylight, or with daylight='backbone', each group "
+                    f"has a slice of its own.")
     if missing:
         shown = ", ".join(missing[:5]) + (", …" if len(missing) > 5 else "")
         said.append(f"{len(missing)} name(s) in the table are not tips of this tree: {shown}.")

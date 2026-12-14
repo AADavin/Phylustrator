@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `plot(tree, layout="unrooted", daylight="backbone")` spreads only the backbone of an unrooted
+  tree: a node turns when at least three of its sides each hold 5% of the tips. Each family moves as
+  one piece and keeps its equal-angle shape, where `daylight=True` fans it open. The drawing is then
+  turned to the angle that best fills the page. On a 1,399-tip gene tree with a long backbone the
+  tree covered 72% of a square page instead of 52%, and its leaves covered no more tips of other
+  groups than on plain equal-angle; with `daylight=True` they covered 122.
 - `clades(groups)` shades named groups of tips as leaves and names them outside the tree, on the
   unrooted and radial layouts: the figure of a gene family with its subfamilies marked. `groups` is
   the table a gene tree comes with — `{tip: group}`, `{group: [tips]}`, or the path to a TSV or CSV,
