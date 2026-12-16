@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- `branch_markers` names a key that is not in the tree in its `ValueError`, even when the key is not
+  a string such as `None`; it used to fail with a `TypeError` while building the message (#126,
+  #127, by @AyushPaul26).
+- `ring` on the unrooted layout measures each tip's angle from the root's real position. Daylight
+  moves the root, so sectors used to face the wrong tips: on random trees of 60 to 250 tips, 17 to
+  217 tips got another group's colour. The ring now also closes across the seam, and each drawn
+  sector reserves its room on the page (#128, #130, by @Yurii201811).
+
 ## [0.22.0] - 2026-12-12
 
 ### Added
