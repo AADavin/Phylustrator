@@ -216,6 +216,20 @@ def _bands(ordered, colors, values, *, closed: bool = False):
     return [tuple(r) for r in runs]
 
 
+def _sector_box(
+    cx: float, cy: float, r_in: float, r_out: float, a0: float, a1: float, pad: float
+) -> tuple[float, float, float, float]:
+    """Axis-aligned pixel bounds of an annulus sector, padded by half its stroke width."""
+    xs = [cx + r * math.cos(a) for r in (r_in, r_out) for a in (a0, a1)]
+    ys = [cy + r * math.sin(a) for r in (r_in, r_out) for a in (a0, a1)]
+    quarter = math.pi / 2
+    for k in range(math.floor(a0 / quarter) + 1, math.ceil(a1 / quarter)):
+        angle = k * quarter
+        xs.append(cx + r_out * math.cos(angle))
+        ys.append(cy + r_out * math.sin(angle))
+    return min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad
+
+
 def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
          gap: float | None = None, width: float | None = None, radius_pct: float = 100.0,
          opacity: float = 1.0, edge: str | None = None, edge_width: float = 0.6,
@@ -281,9 +295,6 @@ def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
         if layout.kind == "unrooted":
             start = (a[-1] - math.tau + a[0]) / 2
             end = start + math.tau
-            # The root can be well off the page centre, even when the tips themselves fit.
-            extent = r_out + stroke_width / 2
-            canvas.claim_box(cx0 - extent, cy0 - extent, cx0 + extent, cy0 + extent)
         else:
             start = a[0] - (a[1] - a[0]) / 2
             end = a[-1] + (a[-1] - a[-2]) / 2
@@ -303,6 +314,9 @@ def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
                     stroke_width=stroke_width,
                     opacity=opacity,
                 )
+                if layout.kind == "unrooted":
+                    # The root can be well off the page centre, so claim each drawn sector's bounds.
+                    canvas.claim_box(*_sector_box(cx0, cy0, r_in, r_out, b[i], b[i + 1], stroke_width / 2))
         if not labels:
             return
         said = labels if isinstance(labels, dict) else None

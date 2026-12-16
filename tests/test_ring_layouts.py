@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import math
 import re
+import warnings
 
 import pytest
 
 from phylustrator import Style
 from phylustrator.trees import loads, plot, ring, tip_labels
-from phylustrator.trees.layers.tracks import _bands, _tip_angles
+from phylustrator.trees.layers.tracks import _bands, _sector_box, _tip_angles
 
 _NWK = "(((A:1,B:1):1,(C:1,D:1):1):1,((E:1,F:1):1,(G:1,H:1):1):1);"
 _SIDES = {n: ("left" if n in "ABCD" else "right") for n in "ABCDEFGH"}
@@ -114,6 +115,27 @@ def test_daylight_ring_fits_the_page_without_labels() -> None:
     _, path = _sectors(figure.as_svg())[0]
     radius = float(re.search(r"A([^,]+),", path).group(1))
     assert radius <= min(root.x, width - root.x, root.y, height - root.y)
+
+
+def test_sparse_unrooted_ring_claims_only_drawn_sectors() -> None:
+    tree = loads("((A:1,B:1):10,(C:1,D:1):1);")
+    base = Style(width=1000, height=600)
+    figure = plot(tree, layout="unrooted", style=base) + ring({"A": "group"})
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        fitted = figure._fitted_style()
+        svg = figure.as_svg()
+    assert not caught
+    assert fitted.margin_top == base.margin_top
+    assert len(_sectors(svg)) == 1
+
+
+def test_sector_box_includes_interior_cardinal_extrema() -> None:
+    # A sector spanning across -pi/2 (top) must claim y = cy - r_out - pad, not only its endpoints.
+    x0, y0, x1, y1 = _sector_box(100.0, 200.0, 40.0, 50.0, -3 * math.pi / 4, -math.pi / 4, 1.0)
+    diag = 50.0 * math.cos(math.pi / 4)
+    inner_diag = 40.0 * math.sin(math.pi / 4)
+    assert (x0, y0, x1, y1) == pytest.approx((100.0 - diag - 1.0, 149.0, 100.0 + diag + 1.0, 200.0 - inner_diag + 1.0))
 
 
 # --- it refuses on a flat one ---------------------------------------------------------------------
