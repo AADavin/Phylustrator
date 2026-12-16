@@ -7,6 +7,8 @@ import warnings
 
 from ...color import Colormap, map_values
 from ...render import text_width
+from ..layout import Layout
+from ..tree import Node
 
 #: Which way "past the tip" points, per orientation — the direction a chip is pushed out in.
 _OUTWARD = {"right": (1.0, 0.0), "left": (-1.0, 0.0), "down": (0.0, 1.0), "up": (0.0, -1.0)}
@@ -174,18 +176,19 @@ def _header(canvas, style, chips, label, angle, fsize, chip, layout, centre, at)
 _ROUND = ("radial", "unrooted")
 
 
-def _tip_angles(layout, leaves) -> dict:
+def _tip_angles(layout: Layout, leaves: list[Node], centre: tuple[float, float]) -> dict[str | None, float]:
     """Each tip's angle around the tree's centre, in radians, keyed by name.
 
     The ``radial`` layout works the angles out itself and keeps them: monotonic over the tips with
     no ``atan2`` wrap, so a tip near the 9 o'clock direction sorts where it belongs rather than
     jumping to the other end. The ``unrooted`` layout keeps none — it places each branch along its
     own direction, and no node is ever given an angle — so the angle is read back off the
-    coordinates, which is where the tip really sits. Its root is at the origin, so that is what the
-    angle is measured from."""
+    coordinates. Equal-daylight can rotate a subtree containing the root, so measure from the
+    root's final position."""
     if layout.angle is not None:
         return {lf.name: layout.angle[lf] for lf in leaves}
-    return {lf.name: math.atan2(layout.y(lf), layout.x(lf)) % (2 * math.pi) for lf in leaves}
+    x, y = centre
+    return {lf.name: math.atan2(layout.y(lf) - y, layout.x(lf) - x) % math.tau for lf in leaves}
 
 
 def _bands(ordered, colors, values, *, closed: bool = False):
@@ -213,6 +216,20 @@ def _bands(ordered, colors, values, *, closed: bool = False):
     return [tuple(r) for r in runs]
 
 
+def _sector_box(
+    cx: float, cy: float, r_in: float, r_out: float, a0: float, a1: float, pad: float
+) -> tuple[float, float, float, float]:
+    """Axis-aligned pixel bounds of an annulus sector, padded by half its stroke width."""
+    xs = [cx + r * math.cos(a) for r in (r_in, r_out) for a in (a0, a1)]
+    ys = [cy + r * math.sin(a) for r in (r_in, r_out) for a in (a0, a1)]
+    quarter = math.pi / 2
+    for k in range(math.floor(a0 / quarter) + 1, math.ceil(a1 / quarter)):
+        angle = k * quarter
+        xs.append(cx + r_out * math.cos(angle))
+        ys.append(cy + r_out * math.sin(angle))
+    return min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad
+
+
 def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
          gap: float | None = None, width: float | None = None, radius_pct: float = 100.0,
          opacity: float = 1.0, edge: str | None = None, edge_width: float = 0.6,
@@ -222,8 +239,10 @@ def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
     classic circular-tree "population ring". Needs a round layout — ``radial`` or ``unrooted``,
     and a flat one refuses, having no centre to draw a circle around. Each tip's arc spans the
     angle halfway to its neighbours, so same-coloured neighbours merge into a band. On an unrooted
-    tree the angle is the tip's own direction from the root, which is where the tip sits; with
-    ``daylight=True`` such a tree spreads over the whole circle and the ring closes. ``edge`` outlines every sector in one colour (so a white sector still shows). ``radius_pct`` sets the ring's radius as that percentile of the tip distances (100 = at the
+    tree the angle is measured from the root after layout, including any daylight adjustments.
+    The last and first tips are neighbours too, so their arcs meet halfway around the gap.
+    ``edge`` outlines every sector in one colour (so a white sector still shows). ``radius_pct``
+    sets the ring's radius as that percentile of the tip distances (100 = at the
     outermost tip; lower brings it in, so a few long branches can extend past it instead of blowing
     the ring outward). Colours ``values`` like :func:`color_branches` and records the scale for a
     ``legend``.
@@ -248,10 +267,14 @@ def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
         colors, scale = map_values(values, cmap=cmap, palette=palette)
         if scale is not None:
             canvas.scale = scale
-        cx0, cy0 = canvas.px(0.0), canvas.py(0.0)
-        leaves = list(tree.leaves)
+        leaves = tree.leaves
+        n = len(leaves)
+        if n < 2 or all(colors.get(lf.name) is None for lf in leaves):
+            return
+        centre = layout.coords[tree.root]
+        cx0, cy0 = canvas.px(centre[0]), canvas.py(centre[1])
         # angle from the layout (canonical where it has one); radius from the pixel transform
-        ang = _tip_angles(layout, leaves)
+        ang = _tip_angles(layout, leaves, centre)
         radii = []
         for lf in leaves:
             cx, cy = canvas.px(layout.x(lf)), canvas.py(layout.y(lf))
@@ -264,22 +287,36 @@ def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
         w = r_ring * 0.035 if width is None else width
         r_in = r_ring + g
         r_out = r_in + w
+        stroke_width = edge_width if edge else 0.4
         ordered = sorted(leaves, key=lambda lf: ang[lf.name])
         a = [ang[lf.name] for lf in ordered]
-        n = len(a)
-        if n < 2:
-            return
-        # segment boundaries: midpoints between neighbours, ends mirrored
-        b = [a[0] - (a[1] - a[0]) / 2]
-        b += [(a[i - 1] + a[i]) / 2 for i in range(1, n)]
-        b.append(a[-1] + (a[-1] - a[-2]) / 2)
+        # Only a radial tree has open ends. On an unrooted tree the last and first tips
+        # share one boundary, even when the gaps on either side are very different.
+        if layout.kind == "unrooted":
+            start = (a[-1] - math.tau + a[0]) / 2
+            end = start + math.tau
+        else:
+            start = a[0] - (a[1] - a[0]) / 2
+            end = a[-1] + (a[-1] - a[-2]) / 2
+        b = [start] + [(a[i - 1] + a[i]) / 2 for i in range(1, n)] + [end]
         for i, lf in enumerate(ordered):
             color = colors.get(lf.name)
             if color is not None:
-                canvas.raw_annulus_sector(cx0, cy0, r_in, r_out, b[i], b[i + 1],
-                                          fill=color, stroke=edge or color,
-                                          stroke_width=edge_width if edge else 0.4,
-                                          opacity=opacity)
+                canvas.raw_annulus_sector(
+                    cx0,
+                    cy0,
+                    r_in,
+                    r_out,
+                    b[i],
+                    b[i + 1],
+                    fill=color,
+                    stroke=edge or color,
+                    stroke_width=stroke_width,
+                    opacity=opacity,
+                )
+                if layout.kind == "unrooted":
+                    # The root can be well off the page centre, so claim each drawn sector's bounds.
+                    canvas.claim_box(*_sector_box(cx0, cy0, r_in, r_out, b[i], b[i + 1], stroke_width / 2))
         if not labels:
             return
         said = labels if isinstance(labels, dict) else None

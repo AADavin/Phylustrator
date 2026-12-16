@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import math
 import re
+import warnings
 
 import pytest
 
 from phylustrator import Style
 from phylustrator.trees import loads, plot, ring, tip_labels
-from phylustrator.trees.layers.tracks import _bands, _tip_angles
+from phylustrator.trees.layers.tracks import _bands, _sector_box, _tip_angles
 
 _NWK = "(((A:1,B:1):1,(C:1,D:1):1):1,((E:1,F:1):1,(G:1,H:1):1):1);"
 _SIDES = {n: ("left" if n in "ABCD" else "right") for n in "ABCDEFGH"}
@@ -74,6 +75,69 @@ def test_a_sector_sits_at_its_own_tip_s_direction():
         assert turn < math.pi / 8, f"{tip.name}'s own arc should be the one facing it"
 
 
+# --- unequal branches and a root moved by daylight (#128) -----------------------------------------
+
+_DAYLIGHT = "(((A:0.2,B:0.3):0.2,(C:0.1,D:0.4):0.1):0.2,(E:0.3,F:0.2):0.2,(G:0.1,H:0.3):0.3);"
+
+
+def test_daylight_ring_follows_the_rendered_tips() -> None:
+    """With these lengths the ray from the root through E used to hit D's colour."""
+    tree = loads("(((A:5,B:7):7,(C:8,D:2):8):2,(E:1,F:8):4,(G:2,H:4):1);")
+    figure = plot(tree, layout="unrooted", daylight=True) + ring(_SIDES, palette=_PALETTE)
+    geometry = figure.geometry()
+    root = geometry.nodes[0]
+    arcs = []
+    for fill, path in _sectors(figure.as_svg()):
+        x0, y0, x1, y1 = map(float, _ARC.match(path).groups())
+        start = math.atan2(y0 - root.y, x0 - root.x)
+        end = math.atan2(y1 - root.y, x1 - root.x)
+        arcs.append((start, end, fill))
+    for tip in geometry.tips:
+        angle = math.atan2(tip.y - root.y, tip.x - root.x)
+        hits = [fill for start, end, fill in arcs if (angle - start) % math.tau < (end - start) % math.tau]
+        assert hits == [_PALETTE[_SIDES[tip.name]]], tip.name
+
+
+@pytest.mark.parametrize("daylight", [False, True])
+def test_unrooted_ring_closes_across_unequally_spaced_tips(daylight: bool) -> None:
+    figure = plot(loads(_DAYLIGHT), layout="unrooted", daylight=daylight) + ring(_SIDES, palette=_PALETTE, width=10)
+    sectors = _sectors(figure.as_svg())
+    first = tuple(map(float, _ARC.match(sectors[0][1]).groups()))
+    last = tuple(map(float, _ARC.match(sectors[-1][1]).groups()))
+    assert first[:2] == pytest.approx(last[2:])
+
+
+def test_daylight_ring_fits_the_page_without_labels() -> None:
+    figure = plot(loads(_DAYLIGHT), layout="unrooted", daylight=True) + ring(_SIDES, palette=_PALETTE, width=10)
+    geometry = figure.geometry()
+    root = geometry.nodes[0]
+    width, height = geometry.size
+    _, path = _sectors(figure.as_svg())[0]
+    radius = float(re.search(r"A([^,]+),", path).group(1))
+    assert radius <= min(root.x, width - root.x, root.y, height - root.y)
+
+
+def test_sparse_unrooted_ring_claims_only_drawn_sectors() -> None:
+    tree = loads("((A:1,B:1):10,(C:1,D:1):1);")
+    base = Style(width=1000, height=600)
+    figure = plot(tree, layout="unrooted", style=base) + ring({"A": "group"})
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        fitted = figure._fitted_style()
+        svg = figure.as_svg()
+    assert not caught
+    assert fitted.margin_top == base.margin_top
+    assert len(_sectors(svg)) == 1
+
+
+def test_sector_box_includes_interior_cardinal_extrema() -> None:
+    # A sector spanning across -pi/2 (top) must claim y = cy - r_out - pad, not only its endpoints.
+    x0, y0, x1, y1 = _sector_box(100.0, 200.0, 40.0, 50.0, -3 * math.pi / 4, -math.pi / 4, 1.0)
+    diag = 50.0 * math.cos(math.pi / 4)
+    inner_diag = 40.0 * math.sin(math.pi / 4)
+    assert (x0, y0, x1, y1) == pytest.approx((100.0 - diag - 1.0, 149.0, 100.0 + diag + 1.0, 200.0 - inner_diag + 1.0))
+
+
 # --- it refuses on a flat one ---------------------------------------------------------------------
 
 @pytest.mark.parametrize("kind", ["rectangular", "diagonal"])
@@ -93,7 +157,8 @@ def test_the_radial_layout_keeps_its_own_angles():
 
     tree = loads(_NWK)
     layout = radial(tree)
-    assert _tip_angles(layout, tree.leaves) == {lf.name: layout.angle[lf] for lf in tree.leaves}
+    angles = _tip_angles(layout, tree.leaves, layout.coords[tree.root])
+    assert angles == {lf.name: layout.angle[lf] for lf in tree.leaves}
 
 
 def test_an_unrooted_angle_is_the_tip_s_direction_from_the_root():
@@ -101,7 +166,7 @@ def test_an_unrooted_angle_is_the_tip_s_direction_from_the_root():
 
     tree = loads(_NWK)
     layout = unrooted(tree)
-    angles = _tip_angles(layout, tree.leaves)
+    angles = _tip_angles(layout, tree.leaves, layout.coords[tree.root])
     for leaf in tree.leaves:
         want = math.atan2(layout.y(leaf), layout.x(leaf)) % (2 * math.pi)
         assert angles[leaf.name] == pytest.approx(want)
@@ -149,7 +214,7 @@ def test_a_straddling_band_is_named_once_on_the_tree():
 
     tree = loads(_NWK)
     layout = unrooted(tree, daylight=True)
-    angles = _tip_angles(layout, tree.leaves)
+    angles = _tip_angles(layout, tree.leaves, layout.coords[tree.root])
     order = sorted((lf.name for lf in tree.leaves), key=lambda n: angles[n])
     straddling = {order[-2], order[-1], order[0]}      # over the wrap, on purpose
     sides = {n: ("one" if n in straddling else "two") for n in order}
@@ -218,7 +283,8 @@ def test_label_once_on_a_closed_ring_handles_the_wrapped_run():
     from phylustrator.trees.layout import unrooted
 
     tree = loads(_NWK)
-    angles = _tip_angles(unrooted(tree, daylight=True), tree.leaves)
+    layout = unrooted(tree, daylight=True)
+    angles = _tip_angles(layout, tree.leaves, layout.coords[tree.root])
     order = sorted(angles, key=angles.get)
     # The three-tip run across the seam is larger than the isolated middle tip.
     one = {order[-2], order[-1], order[0], order[3]}
