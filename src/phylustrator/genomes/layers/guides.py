@@ -29,11 +29,14 @@ def _linear(canvas, layout, style, label, ticks) -> None:
     y = height - style.margin_at("bottom") * 0.62
     canvas.raw_line(canvas.px(x0), y, canvas.px(x1), y, "#333333", 1.2)
     small = style.font_size * 0.85
+    # Integer labels can repeat on short tracks. Keep enough decimals to distinguish neighbours.
+    step = (x1 - x0) / (ticks - 1) if ticks > 1 else 0.0
+    decimals = 1 - math.ceil(math.log10(step)) if 0 < step <= 1 else 0
     for i in range(ticks):
-        t = x0 + (x1 - x0) * i / (ticks - 1)
+        t = x0 + step * i
         tx = canvas.px(t)
         canvas.raw_line(tx, y, tx, y + 5, "#333333", 1.2)
-        canvas.raw_text(tx, y + 12, f"{t:.0f}", anchor="middle", size=small)
+        canvas.raw_text(tx, y + 12, f"{t:.{decimals}f}", anchor="middle", size=small)
     if label:
         mid = (canvas.px(x0) + canvas.px(x1)) / 2
         canvas.raw_text(mid, y + 24, label, anchor="middle", size=style.font_size)

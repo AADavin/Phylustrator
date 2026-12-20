@@ -22,6 +22,12 @@ from .track import draw_genes
 Layer = Callable[[Canvas, object, Layout, Style], None]
 
 _LAYOUTS = {"linear": linear, "circular": circular}
+_COORDINATES = ("ordered", "nucleotide")
+
+
+def _check_coordinates(coordinates: str) -> None:
+    if coordinates not in _COORDINATES:
+        raise ValueError(f"unknown coordinates {coordinates!r}; choose from {_COORDINATES}")
 
 
 class Figure:
@@ -31,6 +37,7 @@ class Figure:
             raise ValueError(f"unknown layout {layout!r}; choose from {sorted(_LAYOUTS)}")
         self.genome = genome
         self.layout = layout
+        _check_coordinates(coordinates)
         self.coordinates = coordinates
         self.style = style or Style()
         self.layers = tuple(layers)
@@ -80,6 +87,7 @@ class StackFigure(Figure):
                  layers: tuple = ()) -> None:
         self.genomes = list(genomes)
         self.layout = "stacked"
+        _check_coordinates(coordinates)
         self.coordinates = coordinates
         n = len(self.genomes)
         self.style = style or Style(height=70.0 + 82.0 * n, gene_height=0.4)
