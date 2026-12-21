@@ -37,6 +37,7 @@ class Layout:
     angle_start: float = 0.0                           # circular: angle (rad) of position 0
     angle_sweep: float = 0.0                           # circular: angular span (rad) of a chromosome
     totals: list = field(default_factory=list)         # circular: coordinate span per ring (bp or genes)
+    coordinates: str = "ordered"                       # "ordered" (gene ranks) or "nucleotide" (bp)
 
     def box(self, gene):
         return self.boxes[id(gene)]
@@ -76,7 +77,8 @@ def linear(genome, *, coordinates: str = "ordered", gap: float = 0.16, style=Non
     allx = [v for b in boxes.values() for v in b[:2]] or [0.0, 1.0]
     rows = len(genome.chromosomes)
     return Layout("linear", boxes, (min(allx), max(allx)), (-0.5, rows - 0.5), rows=rows,
-                  genes=placed, owner=owner, backbones=backbones, track_order=[genome])
+                  genes=placed, owner=owner, backbones=backbones, track_order=[genome],
+                  coordinates=coordinates)
 
 
 def stacked(genomes, *, coordinates: str = "ordered", gap: float = 0.16,
@@ -104,7 +106,8 @@ def stacked(genomes, *, coordinates: str = "ordered", gap: float = 0.16,
     allx = [v for b in boxes.values() for v in b[:2]] or [0.0, 1.0]
     n = len(genomes)
     return Layout("stacked", boxes, (min(allx), max(allx)), (-0.6, n - 0.4), rows=n,
-                  genes=placed, owner=owner, backbones=backbones, track_order=list(genomes))
+                  genes=placed, owner=owner, backbones=backbones, track_order=list(genomes),
+                  coordinates=coordinates)
 
 
 def circular(genome, *, coordinates: str = "ordered", gap: float = 0.16,
@@ -201,4 +204,5 @@ def circular(genome, *, coordinates: str = "ordered", gap: float = 0.16,
     return Layout("circular", boxes, xlim, ylim, rows=len(genome.chromosomes),
                   genes=placed, owner=owner, rings=rings, ring_centres=ring_centres,
                   ring_hh=hh, ring_hh_rel=hh_rel, centres=centres, equal_aspect=True,
-                  track_order=[genome], angle_start=start, angle_sweep=sweep, totals=totals)
+                  track_order=[genome], angle_start=start, angle_sweep=sweep, totals=totals,
+                  coordinates=coordinates)

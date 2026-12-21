@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   moves the root, so sectors used to face the wrong tips: on random trees of 60 to 250 tips, 17 to
   217 tips got another group's colour. The ring now also closes across the seam, and each drawn
   sector reserves its room on the page (#128, #130, by @Yurii201811).
+- `plot` and `stack` refuse an unknown `coordinates` value, naming `"ordered"` and `"nucleotide"`;
+  a typo such as `"absolute"` used to fall back to ranks without a word (#132, #138, by @rajvveer).
+- `position_axis` puts its ticks at round values: 1, 2 or 5 times a power of ten. In gene ranks
+  every tick is a whole number on a gene boundary, so three genes read `0 1 2 3`. The ticks used
+  to be spaced evenly between the axis ends and rounded, which read `0 1 1 2 2 3`, or `0 1 3 4`
+  with labels away from their ticks. On a circular genome in ranks the ring counts genes with no
+  unit; 2,000 genes used to read `1 kb, 1 kb, 1 kb`. Base pairs keep their decimals: 1,500 bp
+  reads `1.5 kb`, not `2 kb`.
 
 ## [0.22.0] - 2026-12-12
 

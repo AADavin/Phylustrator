@@ -55,11 +55,77 @@ def test_unknown_coordinates_name_the_supported_modes() -> None:
             plot(genome, layout=layout, coordinates="absolute")
 
 
-def test_short_position_axis_has_distinct_tick_labels() -> None:
-    genome = _genome("g", ["1", "2", "3"])
-    svg = (stack([genome]) + position_axis()).as_svg()
-    labels = re.findall(r">([0-9.]+)</text>", svg)
-    assert len(labels) == len(set(labels)) == 6
+def _axis(svg):
+    """The axis labels as (value, x), and the pixel x of a layout coordinate, read off the track's
+    backbone, which runs from the first gene's left edge to the last one's right edge."""
+    labels = [(float(v), float(x)) for x, v in re.findall(
+        r'<text x="(-?[\d.]+)"[^>]*>([0-9.]+)</text>', svg)]
+    x0, x1 = map(float, re.search(r'<path d="M(-?[\d.]+),[\d.]+ L(-?[\d.]+),[\d.]+" '
+                                  r'stroke="#d8ddda"', svg).groups())
+    return labels, x0, x1
+
+
+@pytest.mark.parametrize("n", [1, 3, 4, 7, 40])
+@pytest.mark.parametrize("ticks", [4, 6])
+def test_ordered_axis_labels_whole_ranks_where_they_stand(n, ticks) -> None:
+    """In gene ranks every tick is a whole number on a gene boundary: 0 before the first gene, n
+    after the last. Spacing ticks evenly and rounding them gave 0 1 1 2 2 3 for three genes, and
+    decimals such as 0.1 and 2.9, which name no rank, did not help. Ticks are round, so the
+    last one may fall short of n by less than a step."""
+    svg = (stack([_genome("g", [str(i) for i in range(1, n + 1)])])
+           + position_axis(ticks=ticks)).as_svg()
+    labels, x0, x1 = _axis(svg)
+    values = [v for v, _ in labels]
+    assert values == sorted(set(values)) and values[0] == 0
+    step = values[1] - values[0] if len(values) > 1 else 1
+    assert n - step < values[-1] <= n                     # the last round tick before the end
+    assert all(v == int(v) for v in values)
+    gap = 0.16                                             # the layout's default space between genes
+    for v, x in labels:                                    # rank v, mapped like the boxes are
+        want = x0 + (v - gap / 2) * (x1 - x0) / (n - gap)
+        assert x == pytest.approx(want, abs=0.01)
+
+
+def test_nucleotide_axis_ticks_are_round_and_where_they_stand() -> None:
+    parts = [("head", 10, 180), ("middle", 240, 600), ("tail", 650, 890)]
+    genome = Genome(name="p", chromosomes=[Chromosome(
+        id="p", length=900, topology="linear",
+        genes=[Gene(family=f, copy=f, strand=1, position=i, start=s, end=e)
+               for i, (f, s, e) in enumerate(parts)])])
+    svg = (stack([genome], coordinates="nucleotide") + position_axis()).as_svg()
+    labels, x0, x1 = _axis(svg)
+    assert [v for v, _ in labels] == [200, 400, 600, 800]
+    for v, x in labels:
+        assert x == pytest.approx(x0 + (v - 10) * (x1 - x0) / 880, abs=0.01)
+
+
+@pytest.mark.parametrize("build", ["stack", "plot"])
+def test_a_short_nucleotide_axis_keeps_the_decimals_its_step_needs(build) -> None:
+    """Base pairs are not ranks, so a span of two needs half steps — written as such."""
+    genome = Genome(name="p", chromosomes=[Chromosome(
+        id="p", length=2, topology="linear",
+        genes=[Gene(family=f, copy=f, strand=1, position=i, start=i, end=i + 1)
+               for i, f in enumerate(("a", "b"))])])
+    fig = (stack([genome], coordinates="nucleotide") if build == "stack"
+           else plot(genome, coordinates="nucleotide"))
+    labels = re.findall(r">([0-9.]+)</text>", (fig + position_axis()).as_svg())
+    assert labels == ["0.0", "0.5", "1.0", "1.5", "2.0"]
+
+
+def test_circular_axis_counts_genes_in_whole_ranks_without_a_unit() -> None:
+    """A gene count is not a length: 2,000 genes used to read 1 kb, 1 kb, 1 kb."""
+    few = (plot(_genome("g", ["1", "2", "3"]), layout="circular") + position_axis()).as_svg()
+    assert re.findall(r">([^<]+)</text>", few) == ["0", "1", "2"]
+    many = plot(_genome("g", [str(i) for i in range(1, 2001)]), layout="circular")
+    labels = re.findall(r">([^<]+)</text>", (many + position_axis()).as_svg())
+    assert "1000" in labels and not any("kb" in s for s in labels)
+    assert len(labels) == len(set(labels))
+
+
+def test_base_pairs_keep_their_decimals() -> None:
+    from phylustrator.genomes.layers.guides import _fmt_bp
+    assert [_fmt_bp(v) for v in (500, 1000, 1500, 2500, 2_000_000, 2_500_000)] == [
+        "500", "1 kb", "1.5 kb", "2.5 kb", "2 Mb", "2.5 Mb"]
 
 
 def test_genes_by_strand_uses_palette():

@@ -27,18 +27,19 @@ def _linear(canvas, layout, style, label, ticks) -> None:
     _, height = canvas.size
     x0, x1 = layout.xlim
     y = height - style.margin_at("bottom") * 0.62
-    canvas.raw_line(canvas.px(x0), y, canvas.px(x1), y, "#333333", 1.2)
+    whole = layout.coordinates != "nucleotide"
+    values, step = _ticks(x0, x1, max(ticks - 1, 1), whole=whole)
+    # in gene ranks the axis runs from the first gene's left edge to the last one's right edge, so
+    # the ruler reaches the whole ranks either side of the boxes
+    lo, hi = min([x0] + values), max([x1] + values)
+    canvas.raw_line(canvas.px(lo), y, canvas.px(hi), y, "#333333", 1.2)
     small = style.font_size * 0.85
-    # Integer labels can repeat on short tracks. Keep enough decimals to distinguish neighbours.
-    step = (x1 - x0) / (ticks - 1) if ticks > 1 else 0.0
-    decimals = 1 - math.ceil(math.log10(step)) if 0 < step <= 1 else 0
-    for i in range(ticks):
-        t = x0 + step * i
-        tx = canvas.px(t)
+    for v in values:
+        tx = canvas.px(v)
         canvas.raw_line(tx, y, tx, y + 5, "#333333", 1.2)
-        canvas.raw_text(tx, y + 12, f"{t:.{decimals}f}", anchor="middle", size=small)
+        canvas.raw_text(tx, y + 12, _fmt_num(v, step), anchor="middle", size=small)
     if label:
-        mid = (canvas.px(x0) + canvas.px(x1)) / 2
+        mid = (canvas.px(lo) + canvas.px(hi)) / 2
         canvas.raw_text(mid, y + 24, label, anchor="middle", size=style.font_size)
 
 
@@ -51,7 +52,10 @@ def _circular(canvas, layout, style) -> None:
     cx, cy = layout.ring_centre(k)
     inner = R0 - layout.half_height(R0) - 0.06
     canvas.data_ring(inner, "#c7d0cc", 1.0, centre=(cx, cy))      # the coordinate ring
+    whole = layout.coordinates != "nucleotide"
     step = _nice_step(total, 8)
+    if whole:                                   # a gene rank is a whole number
+        step = max(step, 1.0)
     small = style.font_size * 0.9
     v = 0.0
     while v < total - step * 1e-6:
@@ -61,7 +65,7 @@ def _circular(canvas, layout, style) -> None:
                     cx + (inner - 0.03) * math.cos(a), cy - (inner - 0.03) * math.sin(a),
                     "#5a6763", 1.1)
         lx, ly = cx + (inner - 0.10) * math.cos(a), cy - (inner - 0.10) * math.sin(a)
-        canvas.text(lx, ly, _fmt_bp(v), anchor="middle", size=small)
+        canvas.text(lx, ly, _fmt_num(v, step) if whole else _fmt_bp(v), anchor="middle", size=small)
         v += step
 
 
@@ -75,12 +79,33 @@ def _nice_step(span: float, target: int) -> float:
     return float(nice * 10 ** exp)
 
 
+def _ticks(lo: float, hi: float, target: int, *, whole: bool) -> tuple[list[float], float]:
+    """Tick values at round multiples — 1, 2 or 5 times a power of ten — covering ``lo`` to ``hi``,
+    about ``target`` intervals apart, and the step between them. ``whole`` is for gene ranks: the
+    step is at least one and the range widens to the whole ranks either side, so every tick sits on
+    a gene boundary and its label is exact."""
+    if whole:
+        lo, hi = math.floor(lo + 1e-9), math.ceil(hi - 1e-9)
+    step = _nice_step(hi - lo, target)
+    if whole:
+        step = max(step, 1.0)
+    first = math.ceil(lo / step - 1e-9)
+    last = math.floor(hi / step + 1e-9)
+    return [k * step for k in range(first, last + 1)], step
+
+
+def _fmt_num(v: float, step: float) -> str:
+    """A tick value with as many decimals as its step needs, and no more."""
+    decimals = max(0, -math.floor(math.log10(step) + 1e-9)) if step > 0 else 0
+    return f"{v:.{decimals}f}"
+
+
 def _fmt_bp(v: float) -> str:
     v = int(round(v))
     if v == 0:
         return "0"
     if v >= 1_000_000:
-        return f"{v // 1_000_000} Mb" if v % 1_000_000 == 0 else f"{v / 1_000_000:.1f} Mb"
+        return f"{v / 1_000_000:g} Mb"
     if v >= 1_000:
-        return f"{v // 1_000} kb" if v % 1_000 == 0 else f"{v / 1_000:.0f} kb"
+        return f"{v / 1_000:g} kb"
     return str(v)
