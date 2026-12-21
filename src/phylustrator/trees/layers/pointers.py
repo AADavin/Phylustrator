@@ -118,7 +118,8 @@ def arrows(targets: dict, *, color: str = "#EBC915", stroke: str | None = "#A88E
                 out = math.atan2(target[1] - centre[1], target[0] - centre[0])
                 base = out + math.pi                       # pointing back in, from outside
             text = None if count is None else (count if isinstance(count, str) else f"{count:g}")
-            wide = text_width(text, family=family, size=fs) if text else 0.0
+            # measured as it is drawn, in bold, or its box comes out narrower than its ink
+            wide = text_width(text, family=family, size=fs, weight="bold") if text else 0.0
             first = None
             tries = [(turn, grow) for grow in (1.0, 1.6, 2.2) for turn in (0, 15, -15, 30, -30, 45, -45)]
             for turn, grow in tries:
@@ -155,7 +156,7 @@ def arrows(targets: dict, *, color: str = "#EBC915", stroke: str | None = "#A88E
             if box is not None:
                 cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
                 canvas.raw_text(cx, cy, text, anchor="middle", size=fs, color=text_color,
-                                weight="bold", family=style.label_family)
+                                weight="bold", family=family)
                 canvas.claim_text(cx, cy, wide, fs, anchor="middle")
                 taken.append(box)
         if crowded and not quiet:

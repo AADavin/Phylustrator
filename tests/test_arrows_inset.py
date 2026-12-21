@@ -13,6 +13,7 @@ import warnings
 import pytest
 
 from phylustrator import Style
+from phylustrator.render import text_width
 from phylustrator.trees import arrows, clades, inset, loads, plot, scale_bar, tip_labels
 
 _NWK = ("(((a1:1,a2:1)A:1,(a3:1,a4:1):1):2,((b1:1,b2:1):1,(b3:1,b4:1):1):2,"
@@ -79,8 +80,14 @@ def test_the_count_is_written_at_the_tail():
     counts = {t: (x, y) for x, y, t in _counts(svg)}
     assert set(counts) == {"4", "new"}
     tails = [tail for _, tail in _arrows(svg)]
-    for x, y in counts.values():
-        assert min(math.dist((x, y), t) for t in tails) < 20
+    style = Style()
+    for text, (x, y) in counts.items():
+        # just past the tail: half the count's own size, a little of the arrow's length, 2 px.
+        # Measured with the fonts at hand, since a count's width differs between machines.
+        wide = text_width(text, family=style.label_family or style.font_family,
+                          size=style.font_size, weight="bold")
+        most = 0.5 * math.sqrt(2) * max(wide, style.font_size) + 0.15 * 18.0 + 2.0
+        assert min(math.dist((x, y), t) for t in tails) <= most + 0.01
 
 
 def test_a_clade_or_a_list_is_aimed_at_its_outermost_tip():
