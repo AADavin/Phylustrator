@@ -45,6 +45,23 @@ def test_layouts_render_with_genes(layout):
     assert svg.lstrip().startswith("<") and "#" in svg
 
 
+def test_unknown_coordinates_name_the_supported_modes() -> None:
+    genome = _genome("g", ["1", "2", "3"])
+    message = "coordinates.*absolute.*ordered.*nucleotide"
+    with pytest.raises(ValueError, match=message):
+        stack([genome], coordinates="absolute")
+    for layout in ("linear", "circular"):
+        with pytest.raises(ValueError, match=message):
+            plot(genome, layout=layout, coordinates="absolute")
+
+
+def test_short_position_axis_has_distinct_tick_labels() -> None:
+    genome = _genome("g", ["1", "2", "3"])
+    svg = (stack([genome]) + position_axis()).as_svg()
+    labels = re.findall(r">([0-9.]+)</text>", svg)
+    assert len(labels) == len(set(labels)) == 6
+
+
 def test_genes_by_strand_uses_palette():
     svg = (plot(_genome("g", ["1", "2", "3"]))
            + genes(by="strand", palette={"1": "#3a7ca5", "-1": "#c1443c"})).as_svg()
