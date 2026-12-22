@@ -254,7 +254,7 @@ def colorbar(title: str = "", *, loc: str = "top-left", width: float = 130.0, he
 
 def legend(title: str = "", *, loc: str = "top-left", swatch: float | None = None,
            size: float | None = None, entries: dict | None = None, dy: float = 0.0,
-           inset: float | None = None):
+           inset: float | None = None, shape: str = "square"):
     """A category swatch list pinned to a corner — ``"top-left"`` by default, or any of the four
     ``branch_events`` takes. A rectangular tree fills the upper left of its panel, so the top left
     is often the one corner a legend cannot share; a right corner right-aligns the block on the
@@ -280,8 +280,16 @@ def legend(title: str = "", *, loc: str = "top-left", swatch: float | None = Non
     without a source of entries.
 
     ``inset`` places the key in a corner at that distance from the page edges, in place of the
-    margins. A key outside the panel has no corner, so there it warns and is ignored."""
+    margins. A key outside the panel has no corner, so there it warns and is ignored.
+
+    ``shape`` is the swatch's mark, so the key can match the marks on the tree: ``"circle"``,
+    ``"ring"``, ``"triangle"``, ``"diamond"``, ``"star"``, ``"cross"`` or the default ``"square"``.
+    One entry can carry its own mark: ``entries={"Reference": {"color": "#ffffff", "shape":
+    "circle", "stroke": "#222222", "stroke_width": 1.2}}`` draws an open dot with a dark edge (#129)."""
     _corner(loc, "legend")
+    _swatch("", "#000000", shape)
+    for label, spec in (entries or {}).items():
+        _swatch(label, spec, shape)
     if inset is not None and loc in _OUTSIDE:
         warnings.warn(f"legend: inset places a key in a corner, so loc={loc!r} ignores it. "
                       f"Keys placed right of the panel stack in one column on their own.",
@@ -342,12 +350,39 @@ def legend(title: str = "", *, loc: str = "top-left", swatch: float | None = Non
         if title:
             canvas.raw_text(x, y, title, anchor="start", weight="bold", size=fs)
             y += fs * 1.7
-        for label, color in palette.items():
-            canvas.raw_rect(x, y - sw / 2, sw, sw, fill=color, stroke="#666", stroke_width=0.5)
+        for label, spec in palette.items():
+            color, mark, edge, edge_width = _swatch(label, spec, shape)
+            if mark == "square":
+                canvas.raw_rect(x, y - sw / 2, sw, sw, fill=color, stroke=edge,
+                                stroke_width=edge_width)
+            else:
+                canvas.raw_marker(x + sw / 2, y, mark, color, sw / 2, stroke=edge,
+                                  stroke_width=edge_width)
             canvas.raw_text(x + sw + 8, y, str(label), anchor="start", size=fs)
             y += fs * 1.6
 
     return _outside(layer, loc)
+
+
+#: The marks a key's swatch can take: those :meth:`Canvas.raw_marker` draws.
+_SWATCHES = ("square", "circle", "ring", "triangle", "triangle_right", "diamond", "star", "cross")
+
+
+def _swatch(label, spec, shape: str):
+    """An entry of a key as ``(colour, mark, edge colour, edge width)``: a colour alone takes the
+    key's ``shape``, and a dict can give its own mark and edge."""
+    if isinstance(spec, dict):
+        unknown = set(spec) - {"color", "shape", "stroke", "stroke_width"}
+        if unknown or "color" not in spec:
+            raise ValueError(f"legend: the entry {label!r} is a colour, or a dict with 'color' and "
+                             f"optionally 'shape', 'stroke' and 'stroke_width'; got {spec!r}")
+        color, mark = spec["color"], spec.get("shape", shape)
+        edge, edge_width = spec.get("stroke", "#666"), spec.get("stroke_width", 0.5)
+    else:
+        color, mark, edge, edge_width = spec, shape, "#666", 0.5
+    if mark not in _SWATCHES:
+        raise ValueError(f"legend: a swatch is one of {', '.join(_SWATCHES)}; got {mark!r}")
+    return color, mark, edge, edge_width
 
 
 def time_marker(*times, color: str = "#444444", width: float = 1.5, dash: bool = True,

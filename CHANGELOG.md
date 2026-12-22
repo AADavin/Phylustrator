@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bottom of the page warns (#131).
 
 ### Added
+- `legend(shape=...)` draws round, ring, triangle, diamond, star or cross swatches, so a key can
+  match the marks on the tree. One entry can carry its own mark and edge as a dict:
+  `{"color": ..., "shape": ..., "stroke": ..., "stroke_width": ...}` (#129).
 - `save()` dates a PDF by `SOURCE_DATE_EPOCH` when that is set, as matplotlib does, so the same
   figure gives the same bytes on every run (#111).
 - `ring(label_orient="radial")` sets the band names along the ray, reading outward and turned
