@@ -359,7 +359,9 @@ def time_marker(*times, color: str = "#444444", width: float = 1.5, dash: bool =
     it raises rather than drawing nothing. ``label`` (if given) is written above the first marker.
 
     Times come on the stem-inclusive scale of the rectangular layout, the same scale
-    ``branch_events`` takes. The radial layout starts at the crown, so the stem comes off there."""
+    ``branch_events`` takes. The radial layout starts at the crown, so the stem comes off there.
+    On a tree turned with ``orientation``, the line crosses the tree at that depth whichever way it
+    grows, and on a tree growing up or down the label goes before the line, on the left."""
 
     def layer(canvas, tree, layout, style):
         ls = label_size if label_size is not None else style.font_size
@@ -380,11 +382,26 @@ def time_marker(*times, color: str = "#444444", width: float = 1.5, dash: bool =
                 if label and i == 0:
                     canvas.text(0.0, -r, label, dy=-8, anchor="middle", color=color, size=ls)
             return
-        y0, y1 = layout.ylim
+        # A turned tree runs its depth down the page or back along it, so the time goes through
+        # the layout's own sign and axis, as every node does (#123).
+        sign = -1.0 if layout.orientation in ("left", "up") else 1.0
+        wide = text_width(label, family=style.label_family or style.font_family, size=ls) if label else 0.0
         for i, t in enumerate(times):
-            canvas.line(t, y0, t, y1, color, width, dash=dash)
-            if label and i == 0:
-                canvas.text(t, min(y0, y1), label, dy=-8, anchor="middle", color=color, size=ls)
+            d = sign * t
+            if layout.grows_along_x:
+                y0, y1 = layout.ylim
+                canvas.line(d, y0, d, y1, color, width, dash=dash)
+                if label and i == 0:            # above the line
+                    canvas.text(d, min(y0, y1), label, dy=-8, anchor="middle", color=color, size=ls)
+                    canvas.claim_text(canvas.px(d), canvas.py(min(y0, y1)) - 8, wide, ls,
+                                      anchor="middle")
+            else:
+                x0, x1 = layout.xlim
+                canvas.line(x0, d, x1, d, color, width, dash=dash)
+                if label and i == 0:            # before the line, in the left margin
+                    canvas.text(min(x0, x1), d, label, dx=-8, anchor="end", color=color, size=ls)
+                    canvas.claim_text(canvas.px(min(x0, x1)) - 8, canvas.py(d), wide, ls,
+                                      anchor="end")
 
     return layer
 

@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - A key's patch (`legend`, `colorbar`) and the `inset` square are painted in the page colour,
   the style's `background`, not always white. A transparent page keeps a white patch (#137).
+- `time_marker` on a tree turned with `orientation` crosses the tree at its depth. It treated the
+  time as a page x, so on a tree growing left the line was off the page, and on one growing up or
+  down it sat at the page edge. On a tree growing up or down its label goes before the line, on the
+  left, and the page holds it (#123).
 - `legend(inset=...)` with `loc="right"` or `loc="below"` warns that it is ignored, where it did
   nothing without a word (#131).
 - `ring()` on a radial tree is closed at any number of tips. Its first and last arcs meet halfway
