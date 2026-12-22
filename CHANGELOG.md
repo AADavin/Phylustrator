@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the same left edge. They used to sit side by side, each past the last. A column that runs off the
   bottom of the page warns (#131).
 
+### Added
+- `support()` keeps its values clear of what the layers added before it recorded with
+  `canvas.obstruct`: `tip_track` chips, tip names, a mark of your own. A value that would land on
+  one moves along its branch, or is left out (#146).
+
 ### Fixed
 - A group's name from `clades` no longer lands on the chips of a `tip_track` ring added before
   it. `tip_track` now records each chip, as tip names are recorded, so names, keys and pointers

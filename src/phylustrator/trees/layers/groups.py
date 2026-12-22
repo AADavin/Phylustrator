@@ -402,6 +402,22 @@ def _cells(box):
             for j in range(math.floor(y0 / _CELL), math.floor(y1 / _CELL) + 1)]
 
 
+def _recorded(canvas):
+    """A test of whether a pixel box meets any box the layers drawn so far recorded with
+    ``canvas.obstruct``: chips, tip names, keys, marks.
+
+    There can be thousands of chips, so the boxes are filed in a coarse grid and a box only looks
+    at the cells it covers."""
+    grid: dict[tuple[int, int], list] = {}
+    for ob in canvas.obstacles():
+        for cell in _cells(ob):
+            grid.setdefault(cell, []).append(ob)
+
+    def blocked(box) -> bool:
+        return any(_overlap(box, ob) for cell in _cells(box) for ob in grid.get(cell, ()))
+    return blocked
+
+
 def _overlap(a, b) -> bool:
     return bool(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3])
 
@@ -603,15 +619,8 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
         centre = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
         placed: list[tuple] = []        # (box, leader)
         # what the layers before this one drew and recorded: the chips of a tip_track ring, tip
-        # names, keys. A name clears them as it clears the branches (#135). There can be thousands
-        # of chips, so they are filed in a coarse grid and a box only looks at the cells it covers.
-        grid: dict[tuple[int, int], list] = {}
-        for ob in canvas.obstacles():
-            for cell in _cells(ob):
-                grid.setdefault(cell, []).append(ob)
-
-        def blocked(box):
-            return any(_overlap(box, ob) for cell in _cells(box) for ob in grid.get(cell, ()))
+        # names, keys. A name clears them as it clears the branches (#135)
+        blocked = _recorded(canvas)
         # the biggest fans first, so the names that matter most get the places nearest their fans
         order = sorted(list(drawn["shapes"].items()) + list(drawn["brackets"].items()),
                        key=lambda kv: -kv[1][4])

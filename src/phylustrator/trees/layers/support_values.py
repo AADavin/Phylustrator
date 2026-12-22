@@ -19,7 +19,7 @@ import warnings
 
 from ...render import text_width
 from ..layout import along_branch
-from .groups import _hits, _inside, _segment_in_box
+from .groups import _hits, _inside, _recorded, _segment_in_box
 from .markers import _label_side
 
 
@@ -44,7 +44,9 @@ def support(min: float | None = None, *, tips: int | None = None, inside: bool =
     (1), and ``offset`` pixels off it on the side away from the middle of the tree — above it on a
     rectangular tree. A value that would land on a branch, a node, a hull or a value already written
     is moved along its branch, and dropped if no place is clear; the deepest branches are written first, so a
-    crowded spot keeps the value that matters most. ``fmt`` formats the number."""
+    crowded spot keeps the value that matters most. So is one that would land on a mark another
+    layer added before ``support`` drew and recorded with ``canvas.obstruct``: a ``tip_track`` chip,
+    a tip name, a mark of your own. ``fmt`` formats the number."""
     if min is not None and not isinstance(min, (int, float)):
         raise TypeError(f"support: min is the smallest value written, a number; got {min!r}")
     if tips is not None and tips < 1:
@@ -97,6 +99,8 @@ def support(min: float | None = None, *, tips: int | None = None, inside: bool =
                 b = along_branch(layout, n, 1.0)
                 edges.append(((canvas.px(a[0]), canvas.py(a[1])), (canvas.px(b[0]), canvas.py(b[1]))))
         cx0, cy0 = canvas.px(0.0), canvas.py(0.0)
+        # what the layers before this one recorded: marks on the branches, chips, tip names (#146)
+        blocked = _recorded(canvas)
         placed: list[tuple[float, float, float, float]] = []
         crowded = 0
         for _, node, value in chosen:
@@ -123,7 +127,7 @@ def support(min: float | None = None, *, tips: int | None = None, inside: bool =
                         if not _segment_in_box(*own, box) or reach > offset + 2 * wide:
                             break
                         reach += 1.0
-                    if not (_hits(box, nodes, hulls, clear=1.0)
+                    if not (_hits(box, nodes, hulls, clear=1.0) or blocked(box)
                             or any(_segment_in_box(a, b, box) for a, b in edges)
                             or any(_meet(box, other) for other in placed)):
                         spot = (tx, ty, anchor, box)

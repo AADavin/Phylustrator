@@ -163,3 +163,46 @@ def test_bad_arguments_are_refused():
         support("95")
     with pytest.raises(ValueError, match="at least 1"):
         support(tips=0)
+
+
+def test_a_value_clears_a_mark_another_layer_recorded():
+    """#146: a mark drawn at a branch's middle and recorded with ``obstruct`` used to get the
+    value written over it."""
+    from phylustrator.render import Canvas
+    from phylustrator.trees.layout import along_branch
+
+    tree = loads("((A:1,B:1)100:0.4,(C:1,D:1)100:0.4,(E:1,F:1)100:0.4);")
+    boxes = []
+
+    def mark(canvas, tree, layout, style):
+        boxes.clear()
+        for node in tree.walk():
+            if node.parent is not None and not node.is_leaf:
+                x, y = along_branch(layout, node, 0.5)
+                px, py = canvas.px(x), canvas.py(y)
+                canvas.raw_marker(px, py, "circle", "#B3261E", 7.0)
+                canvas.obstruct(px - 9, py - 9, px + 9, py + 9)
+                boxes.append((px - 9, py - 9, px + 9, py + 9))
+
+    written = []
+    original = Canvas.raw_text
+
+    def spy(self, x, y, text, **kw):
+        written.append((x, y, text, kw))
+        return original(self, x, y, text, **kw)
+
+    Canvas.raw_text = spy
+    try:
+        style = Style()
+        (plot(tree, layout="unrooted", style=style) + mark + support(95, tips=1)).as_svg()
+    finally:
+        Canvas.raw_text = original
+    values = [w for w in written if w[2] == "100"][-3:]
+    assert len(values) == 3
+    for x, y, text, kw in values:
+        fs = kw["size"]
+        wide = text_width(text, family=style.label_family or style.font_family, size=fs)
+        x0 = {"start": x, "end": x - wide}.get(kw["anchor"], x - wide / 2)
+        box = (x0, y - fs / 2, x0 + wide, y + fs / 2)
+        assert not any(box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3]
+                       for b in boxes), "a value sits on a recorded mark"
