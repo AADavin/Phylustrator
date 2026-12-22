@@ -391,6 +391,17 @@ def _box(x, y, wide, tall, anchor):
     return (x0 - 2, y - tall / 2 - 1, x0 + wide + 2, y + tall / 2 + 1)
 
 
+#: The side of a cell in the grid of recorded boxes a group's name is checked against, in pixels.
+_CELL = 40.0
+
+
+def _cells(box):
+    """The grid cells a pixel box ``(x0, y0, x1, y1)`` covers."""
+    x0, y0, x1, y1 = box
+    return [(i, j) for i in range(math.floor(x0 / _CELL), math.floor(x1 / _CELL) + 1)
+            for j in range(math.floor(y0 / _CELL), math.floor(y1 / _CELL) + 1)]
+
+
 def _overlap(a, b) -> bool:
     return bool(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3])
 
@@ -487,7 +498,9 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
     else's; any tip a hull does cover is counted in the warning.
 
     The name goes outside the tree, in line with its fan and pushed out until it clears every
-    branch, fan and name drawn before it, with a leader line back to the fan's rim. ``labels=False``
+    branch, fan and name drawn before it, with a leader line back to the fan's rim. It also clears
+    what the layers added before ``clades`` drew and recorded, such as ``tip_track`` rings and tip
+    names, so add those first. ``labels=False``
     writes none, and ``labels={group: text}`` writes something else, leaving out any group the dict
     does not name. A group of a single tip gets its name and leader but no hull.
 
@@ -589,6 +602,16 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
         ys = [y for _, y in points]
         centre = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
         placed: list[tuple] = []        # (box, leader)
+        # what the layers before this one drew and recorded: the chips of a tip_track ring, tip
+        # names, keys. A name clears them as it clears the branches (#135). There can be thousands
+        # of chips, so they are filed in a coarse grid and a box only looks at the cells it covers.
+        grid: dict[tuple[int, int], list] = {}
+        for ob in canvas.obstacles():
+            for cell in _cells(ob):
+                grid.setdefault(cell, []).append(ob)
+
+        def blocked(box):
+            return any(_overlap(box, ob) for cell in _cells(box) for ob in grid.get(cell, ()))
         # the biggest fans first, so the names that matter most get the places nearest their fans
         order = sorted(list(drawn["shapes"].items()) + list(drawn["brackets"].items()),
                        key=lambda kv: -kv[1][4])
@@ -614,7 +637,7 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
                 while dist < 1500:
                     lx, ly = ax + ux * dist, ay + uy * dist
                     box = _box(lx, ly, wide, fs, anchor)
-                    if not (_hits(box, points, polygons)
+                    if not (_hits(box, points, polygons) or blocked(box)
                             or any(_overlap(box, b) or _crosses((ax, ay), (lx, ly), b)
                                    for b, _ in placed)
                             or any(_crosses(a0, a1, box) for _, (a0, a1) in placed)):

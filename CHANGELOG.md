@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bottom of the page warns (#131).
 
 ### Fixed
+- A group's name from `clades` no longer lands on the chips of a `tip_track` ring added before
+  it. `tip_track` now records each chip, as tip names are recorded, so names, keys and pointers
+  placed later keep clear of them (#135).
+- On an unrooted tree, `tip_track` pushes each chip on past its tip along the tip's own branch.
+  It used to push it away from the page's origin, which on an unrooted tree is no branch's
+  direction, so a chip could sit beside its tip (#119).
 - A key's patch (`legend`, `colorbar`) and the `inset` square are painted in the page colour,
   the style's `background`, not always white. A transparent page keeps a white patch (#137).
 - `time_marker` on a tree turned with `orientation` crosses the tree at its depth. It treated the

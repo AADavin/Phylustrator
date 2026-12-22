@@ -109,7 +109,7 @@ def _warn_covered(canvas, tree, layout, who: str, corner: str, box, *, advice: s
             named = ", ".join(hidden[:4]) + (", …" if len(hidden) > 4 else "")
             parts.append(f"{len(hidden)} branch(es) ({named})")
         if labels:
-            parts.append(f"{labels} tip label(s)")
+            parts.append(f"{labels} tip label(s) or mark(s)")
         warnings.warn(f"{who}: the {corner} key covers {' and '.join(parts)}. {advice}",
                       stacklevel=2)
     return hidden

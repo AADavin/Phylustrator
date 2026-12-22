@@ -63,8 +63,15 @@ def tip_track(values, *, cmap: Colormap = "viridis", palette: dict | None = None
             if layout.kind in ("rectangular", "diagonal"):
                 ox, oy = _OUTWARD[layout.orientation]
                 cx, cy = cx + offset * ox, cy + offset * oy
-            else:  # push out along the radial direction
-                dx, dy = cx - cx0, cy - cy0
+            else:
+                # on past the tip along its own branch. On a radial tree that is the radius; an
+                # unrooted tree's branches point every way, and the direction from the origin is
+                # none of them, so a chip pushed that way sat beside its tip (#119)
+                if layout.kind == "unrooted" and leaf.parent is not None:
+                    px_, py_ = canvas.px(layout.x(leaf.parent)), canvas.py(layout.y(leaf.parent))
+                    dx, dy = cx - px_, cy - py_
+                else:
+                    dx, dy = cx - cx0, cy - cy0
                 d = math.hypot(dx, dy) or 1.0
                 cx += offset * dx / d
                 cy += offset * dy / d
@@ -72,6 +79,8 @@ def tip_track(values, *, cmap: Colormap = "viridis", palette: dict | None = None
             # the chip is a box, and on a round tree it is pushed out in whatever direction its own
             # tip faces, so every side it reaches into has to know about it (#89)
             canvas.claim_box(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2)
+            # and a name placed later, a group's from clades() or a key, must not land on it (#135)
+            canvas.obstruct(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2)
             chips.append((cx, cy))
         if label and chips:
             where = (cx0, cy0) if layout.kind in _ROUND else None
