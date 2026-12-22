@@ -1,15 +1,15 @@
-"""Named groups of tips, shaded as leaves and named in the margin — the gene family figure.
+"""Named groups of tips, shaded with hulls and named in the margin — the gene family figure.
 
 A gene tree arrives with a table that says which tip belongs to which group, not with named
 nodes. :func:`clades` takes that table as it is, finds the stretch of tree each group occupies,
-shades it as a leaf — a point at the group's crown, two straight sides, a round end past its
+shades it with a hull — a point at the group's crown, two straight sides, a round end past its
 outermost tips, a thin dark outline — and writes the group's name outside the tree with a leader
 line back to it.
 
 **Draw it on the equal-angle layout.** ``plot(tree, layout="unrooted")`` gives each subtree a slice
 of the circle in proportion to its tips, so a group comes out as a narrow broom pointing outward and
-its leaf holds its own branches and nobody else's. ``daylight=True`` spreads subtrees to even the
-gaps between them, which opens a group wide and lets leaves reach over their neighbours.
+its hull holds its own branches and nobody else's. ``daylight=True`` spreads subtrees to even the
+gaps between them, which opens a group wide and lets hulls reach over their neighbours.
 
 **A group is a split, not a clade.** An unrooted tree read from a file still has a root, put
 wherever the program that wrote it left it — usually a trifurcation with no meaning. A group that
@@ -262,8 +262,8 @@ def _nearest(point, polygon):
     return best
 
 
-def _leaf(points, crown, pad: float):
-    """A group's leaf: its SVG path, the same outline as a polygon, the angle it opens towards, and
+def _hull_shape(points, crown, pad: float):
+    """A group's hull: its SVG path, the same outline as a polygon, the angle it opens towards, and
     the point on its rim there.
 
     The outline is the convex hull of the group's branches, grown by ``pad``, with the crown as one
@@ -271,7 +271,7 @@ def _leaf(points, crown, pad: float):
     only trace it; so the rim is thinned to a few control points first, and drawn through them as a
     smooth curve (:func:`_through`). Where the curve leaves out a corner the thinning dropped, the
     control points either side of it are pulled towards it until it holds every one: no branch pokes
-    out of its own leaf, and the leaf stays round rather than tracing its hull. The
+    out of its own hull, and the hull stays round rather than tracing its corners. The
     crown stands in for the control point before the first and after the last, so the two sides
     leave it straight and turn into the rim without a kink."""
     grow = ((1, 0), (-1, 0), (0, 1), (0, -1), (0.7, 0.7), (-0.7, 0.7), (0.7, -0.7), (-0.7, -0.7))
@@ -308,7 +308,7 @@ def _leaf(points, crown, pad: float):
         if not out:
             break
         # a corner the curve misses: pull the two control points either side of it towards it, the
-        # nearer one harder, by what it misses by — the leaf grows only where something stuck out
+        # nearer one harder, by what it misses by — the hull grows only where something stuck out
         for i in out:
             near = _nearest(rim[i], outline)
             miss = max(math.dist(rim[i], near), 1e-6)
@@ -428,7 +428,7 @@ def _segment_in_box(a, b, box) -> bool:
 
 def _hits(box, points, polygons, clear: float = 5.0) -> bool:
     """Whether a name's box touches a node — with ``clear`` pixels to spare, for the mark a later
-    layer may put on it — or any part of a leaf: an edge through the box, however thin the leaf, or
+    layer may put on it — or any part of a hull: an edge through the box, however thin the hull, or
     the box sitting inside a wide one."""
     x0, y0, x1, y1 = box
     for x, y in points:
@@ -480,7 +480,7 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
            label_color: str | None = None, gap: float = 14.0, leader_color: str = "#9a9a9a",
            leader_width: float = 0.8, scattered: str = "bracket", bracket_color: str = "#8a8a8a",
            bracket_width: float = 1.0, quiet: bool = False):
-    """Shade each named group of tips as a leaf and name it outside the tree. Returns a layer.
+    """Shade each named group of tips with a hull and name it outside the tree. Returns a layer.
 
     ``groups`` is ``{tip: group}``, ``{group: [tips]}``, or the path to a TSV or CSV of tips and
     groups. For a table, ``columns`` names the tip column and the group column, as header names or
@@ -488,27 +488,27 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
     table leaves out belong to no group, and they count as foreign inside any group's fan.
 
     Each group that holds more than ``most`` of its tips on one clean side of one branch is shaded
-    as a leaf: a point at its crown, straight sides, and a round end ``pad`` pixels past its
-    outermost branches, so it reads as the stretch of tree the group occupies. The leaf is drawn
-    **behind** the branches. ``color`` fills every leaf, or ``palette={group: colour}`` gives some
+    with a hull: a point at its crown, straight sides, and a round end ``pad`` pixels past its
+    outermost branches, so it reads as the stretch of tree the group occupies. The hull is drawn
+    **behind** the branches. ``color`` fills every hull, or ``palette={group: colour}`` gives some
     their own; ``stroke`` is the thin outline, ``None`` for none. Thin branches suit it:
     ``Style(branch_width=0.7)``. Draw the tree equal-angle — ``layout="unrooted"`` without
-    ``daylight`` — where a group's branches sit in a slice of their own and its leaf covers no one
-    else's; any tip a leaf does cover is counted in the warning.
+    ``daylight`` — where a group's branches sit in a slice of their own and its hull covers no one
+    else's; any tip a hull does cover is counted in the warning.
 
     The name goes outside the tree, in line with its fan and pushed out until it clears every
     branch, fan and name drawn before it, with a leader line back to the fan's rim. ``labels=False``
     writes none, and ``labels={group: text}`` writes something else, leaving out any group the dict
-    does not name. A group of a single tip gets its name and leader but no leaf.
+    does not name. A group of a single tip gets its name and leader but no hull.
 
-    A group too scattered for a leaf is still named. Its biggest clean piece — the branch holding
+    A group too scattered for a hull is still named. Its biggest clean piece — the branch holding
     the most of its tips and no one else's — gets a thin bracket just past those tips, bowed outward
-    like ``(``, and the name goes beside it with a leader line, placed as a leaf's name is.
+    like ``(``, and the name goes beside it with a leader line, placed as a hull's name is.
     ``scattered="none"`` leaves such groups out.
 
     What could not be shown cleanly is said in one warning, by group: the tips left outside a group's
-    leaf, the scattered groups and how much of each its bracket holds, and any tip of another group a
-    leaf covers. ``quiet=True`` says nothing.
+    hull, the scattered groups and how much of each its bracket holds, and any tip of another group a
+    hull covers. ``quiet=True`` says nothing.
 
     Round layouts only — ``unrooted`` and ``radial``. A rectangular tree's clades are boxes, which
     :func:`highlight_clade` draws."""
@@ -546,7 +546,7 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
                 leaf = next(n for n in nodes if n.is_leaf)
                 shapes[group] = (None, None, None, px[id(leaf)], 1)
                 continue
-            drawn = _leaf([px[id(n)] for n in nodes if n is not base], px[id(base)], pad)
+            drawn = _hull_shape([px[id(n)] for n in nodes if n is not base], px[id(base)], pad)
             if drawn is None:
                 continue
             d, outline, mid, rim = drawn
@@ -613,9 +613,9 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
                 mid = math.atan2(ay - centre[1], ax - centre[0])
             wide = text_width(text, family=family, size=fs)
             best = None
-            # straight out from the leaf first, then a little to either side: the nearest clear
+            # straight out from the hull first, then a little to either side: the nearest clear
             # place wins, so a crowded name moves sideways rather than out on a long leader, and
-            # one whose leader would cross another group's leaf loses to any that does not
+            # one whose leader would cross another group's hull loses to any that does not
             for turn in (0, 6, -6, 12, -12, 18, -18, 26, -26, 35, -35):
                 a = mid + math.radians(turn)
                 ux, uy = math.cos(a), math.sin(a)
@@ -631,7 +631,7 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
                         break
                     dist += 3.0
                 cost = dist + abs(turn) * 1.5
-                # a leader drawn across another group's leaf reads as pointing at it
+                # a leader drawn across another group's hull reads as pointing at it
                 if any(g != group and _cuts((ax, ay), (lx, ly), poly) for g, poly in others):
                     cost += 10000.0
                 if best is None or cost < best[0]:
@@ -657,16 +657,16 @@ def _warn(missing, strays, scattered, covered, bracketed: bool = False) -> None:
         parts = [f"{g} ({held} of {n} in its best clean branch)" if held else f"{g} (no clean branch)"
                  for g, (held, n, _) in sorted(scattered.items(), key=lambda kv: -kv[1][1])]
         if bracketed:
-            said.append(f"{len(scattered)} group(s) are too scattered over the tree for a leaf; each "
+            said.append(f"{len(scattered)} group(s) are too scattered over the tree for a hull; each "
                         f"is named with a bracket on its best clean branch: {', '.join(parts)}. "
                         f"Mark their tips to show the rest.")
         else:
-            said.append(f"{len(scattered)} group(s) are too scattered over the tree for a leaf and "
+            said.append(f"{len(scattered)} group(s) are too scattered over the tree for a hull and "
                         f"get none: {', '.join(parts)}. Colour their branches or mark their tips "
                         f"instead.")
     if strays:
         parts = [f"{g} {n}" for g, n in sorted(strays.items(), key=lambda kv: -kv[1])]
-        said.append(f"Tips outside their group's leaf: {', '.join(parts)}.")
+        said.append(f"Tips outside their group's hull: {', '.join(parts)}.")
     if covered:
         parts = [f"{g} {n}" for g, n in sorted(covered.items(), key=lambda kv: -kv[1])]
         said.append(f"Leaves that cover tips of other groups: {', '.join(parts)}. On "

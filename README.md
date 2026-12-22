@@ -81,29 +81,29 @@ tree = ph.trees.read("family.nwk")
  + ph.trees.scale_bar()).save("family.png")
 ```
 
-![An unrooted tree of 282 tips in eight groups, each shaded as a leaf and named outside the tree, with support values on the backbone, arrows with counts and an inset of the whole tree](https://raw.githubusercontent.com/AADavin/Phylustrator/main/docs/img/clades.png)
+![An unrooted tree of 282 tips in eight groups, each shaded with a hull and named outside the tree, with support values on the backbone, arrows with counts and an inset of the whole tree](https://raw.githubusercontent.com/AADavin/Phylustrator/main/docs/img/clades.png)
 
-Each group is shaded as a leaf under the branches: a point at its crown, straight sides, a round
-end and a thin dark outline. Its name goes outside the tree, with a leader line back to the leaf.
+Each group is shaded with a hull under the branches: a point at its crown, straight sides, a round
+end and a thin dark outline. Its name goes outside the tree, with a leader line back to the hull.
 The table can also be a `{tip: group}` or a `{group: [tips]}` dict.
 
 - Use the equal-angle layout, `layout="unrooted"`. It gives each group a slice of the circle, so
-  a group is a narrow broom and its leaf covers no one else's branches.
+  a group is a narrow broom and its hull covers no one else's branches.
 - Add `daylight="backbone"` when the tree bends into a half circle. It spreads only the backbone,
   so each group keeps its shape, and turns the drawing to fill the page. Plain `daylight=True`
-  fans every group open, and the leaves start to cover each other.
+  fans every group open, and the hulls start to cover each other.
 - A group is looked for on **both sides of every branch**, because a tree written by a program has
-  a root that means nothing. A group that straddles it is still one leaf.
-- A group gets a leaf when one clean side of one branch holds more than half of its tips (`most=`).
+  a root that means nothing. A group that straddles it is still one hull.
+- A group gets a hull when one clean side of one branch holds more than half of its tips (`most=`).
   The tips left outside are counted in a warning.
-- A group scattered over the tree gets no leaf, but it is still named: a thin bracket marks its
+- A group scattered over the tree gets no hull, but it is still named: a thin bracket marks its
   biggest clean piece, and the name sits beside it with a leader line. The warning says how much of
   the group that piece holds. `scattered="none"` leaves such groups out.
-- No leader line crosses another group's leaf when some other place for the name avoids it.
-- `palette={group: colour}` colours some leaves and their names, `labels={group: text}` renames
+- No leader line crosses another group's hull when some other place for the name avoids it.
+- `palette={group: colour}` colours some hulls and their names, `labels={group: text}` renames
   them, and `labels=False` leaves them out. The unrooted and radial layouts are supported.
 - `support(95)` writes the support values of at least 95 on the **deep** branches: those with at
-  least `tips` tips on each side, 2% of the tips by default. It skips branches inside a leaf, and
+  least `tips` tips on each side, 2% of the tips by default. It skips branches inside a hull, and
   moves a value along its branch or to its other side until it clears every branch and value. It
   reads the values tree programs write as node names: `100`, `0.98`, or `88.5/100`, of which it
   takes the last.

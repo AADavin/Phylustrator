@@ -9,7 +9,7 @@ name as a number, and :func:`support` writes the values that matter on the figur
 writes them all shows none. The ones a reader wants are on the **deep** branches — the backbone that
 joins the groups, whose support says whether the groups' order can be trusted. A branch is deep when
 both of its sides hold at least ``tips`` tips. Inside a group that :func:`clades` shades, the support
-is the group's own business, and its leaf already says the group is one: those branches are skipped.
+is the group's own business, and its hull already says the group is one: those branches are skipped.
 """
 
 from __future__ import annotations
@@ -38,11 +38,11 @@ def support(min: float | None = None, *, tips: int | None = None, inside: bool =
     ``tips=1`` writes on every internal branch. On a rooted layout one side of a branch is the
     clade below it and the other is everything else, as on an unrooted one.
 
-    A branch inside a leaf that :func:`clades` draws is skipped; ``inside=True`` writes there too.
+    A branch inside a hull that :func:`clades` draws is skipped; ``inside=True`` writes there too.
 
     The value goes beside the branch, ``at`` of the way along it from the parent (0) to the node
     (1), and ``offset`` pixels off it on the side away from the middle of the tree — above it on a
-    rectangular tree. A value that would land on a branch, a node, a leaf or a value already written
+    rectangular tree. A value that would land on a branch, a node, a hull or a value already written
     is moved along its branch, and dropped if no place is clear; the deepest branches are written first, so a
     crowded spot keeps the value that matters most. ``fmt`` formats the number."""
     if min is not None and not isinstance(min, (int, float)):
@@ -64,7 +64,7 @@ def support(min: float | None = None, *, tips: int | None = None, inside: bool =
             below[id(node)] = 1 if node.is_leaf else sum(below[id(c)] for c in node.children)
             total += node.is_leaf
         need = tips if tips is not None else builtins.max(2, round(0.02 * total))
-        leaves = [] if inside else [plan["shapes"][g][1]
+        hulls = [] if inside else [plan["shapes"][g][1]
                                     for plan in canvas.__dict__.get("_clade_plans", {}).values()
                                     for g in plan["shapes"] if plan["shapes"][g][1] is not None]
 
@@ -82,7 +82,7 @@ def support(min: float | None = None, *, tips: int | None = None, inside: bool =
             if side < need:
                 continue
             mx, my = along_branch(layout, node, 0.5)
-            if any(_inside(canvas.px(mx), canvas.py(my), leaf) for leaf in leaves):
+            if any(_inside(canvas.px(mx), canvas.py(my), hull) for hull in hulls):
                 continue
             chosen.append((side, node, value))
         chosen.sort(key=lambda c: -c[0])
@@ -123,7 +123,7 @@ def support(min: float | None = None, *, tips: int | None = None, inside: bool =
                         if not _segment_in_box(*own, box) or reach > offset + 2 * wide:
                             break
                         reach += 1.0
-                    if not (_hits(box, nodes, leaves, clear=1.0)
+                    if not (_hits(box, nodes, hulls, clear=1.0)
                             or any(_segment_in_box(a, b, box) for a, b in edges)
                             or any(_meet(box, other) for other in placed)):
                         spot = (tx, ty, anchor, box)

@@ -1,4 +1,4 @@
-"""``clades``: named groups of tips shaded as leaves and named outside the tree.
+"""``clades``: named groups of tips shaded with hulls and named outside the tree.
 
 A gene tree comes with a table of tip -> group, not named nodes, and its root is wherever the
 program that wrote it left it. The layer has to find each group's stretch of tree from the table,
@@ -16,7 +16,7 @@ import pytest
 from phylustrator import Style
 from phylustrator.render import text_width
 from phylustrator.trees import clades, loads, plot
-from phylustrator.trees.layers.groups import _cuts, _hits, _inside, _leaf, _warn
+from phylustrator.trees.layers.groups import _cuts, _hits, _hull_shape, _inside, _warn
 
 # four groups of four, joined at a three-way root the way a tool writes an unrooted tree
 _NWK = ("(((a1:1,a2:1):1,(a3:1,a4:1):1):2,((b1:1,b2:1):1,(b3:1,b4:1):1):2,"
@@ -57,7 +57,7 @@ def _sample(d):
 
 
 def _fans(svg, fill=_LEAF):
-    """Each leaf drawn in ``fill``, as (its path, the path sampled into a polygon)."""
+    """Each hull drawn in ``fill``, as (its path, the path sampled into a polygon)."""
     return [(d, _sample(d)) for d in re.findall(rf'<path d="([^"]+)"[^>]*fill="{fill}"', svg)]
 
 
@@ -119,7 +119,7 @@ def test_no_fan_covers_a_tip_of_another_group():
 
 
 def test_a_leaf_is_one_smooth_shape_from_a_point_at_the_crown():
-    """Your eye reads a leaf as a group because it is one shape: a point where the group begins,
+    """Your eye reads a hull as a group because it is one shape: a point where the group begins,
     two straight sides, and a round end. The path starts on the crown, runs straight out, and is
     curved from there on."""
     fig = _figure()
@@ -133,7 +133,7 @@ def test_a_leaf_is_one_smooth_shape_from_a_point_at_the_crown():
 
 def test_a_leaf_holds_every_branch_of_its_group():
     """The round end must not cut off a tip: the curve passes through its control points and bulges
-    outward between them, so every node of the group sits inside the leaf."""
+    outward between them, so every node of the group sits inside the hull."""
     fig = _figure()
     tips = _tips(fig)
     for _, outline in _fans(_svg(fig)):
@@ -157,7 +157,7 @@ def _crossing(poly) -> bool:
 
 def test_random_fans_keep_every_node_inside_one_clean_outline():
     """Fans of every width and ragged length, as gene trees make them. The rim is thinned to a few
-    control points to be round, and that must cost nothing: every node stays inside its leaf, and
+    control points to be round, and that must cost nothing: every node stays inside its hull, and
     the outline never loops back over itself."""
     import random
     rng = random.Random(7)
@@ -168,7 +168,7 @@ def test_random_fans_keep_every_node_inside_one_clean_outline():
             a = rng.uniform(-width / 2, width / 2)
             r = rng.uniform(20, 300) * rng.choice((1, 1, 1, 0.3))
             points.append((r * math.cos(a), r * math.sin(a)))
-        drawn = _leaf(points, (0.0, 0.0), 3.0)
+        drawn = _hull_shape(points, (0.0, 0.0), 3.0)
         assert drawn is not None
         outline = drawn[1]
         assert all(_inside(x, y, outline) for x, y in points)
@@ -176,10 +176,10 @@ def test_random_fans_keep_every_node_inside_one_clean_outline():
 
 
 def test_a_leaf_that_covers_another_groups_tip_is_said():
-    """A leaf is the round outline of its group's branches. Laid out by hand with a foreign tip in
+    """A hull is the round outline of its group's branches. Laid out by hand with a foreign tip in
     the corner between two of the group's tips, it covers it — and the warning has to say so."""
     points = [(100.0, 0.0), (0.0, 100.0)]
-    _, outline, _, _ = _leaf(points, (0.0, 0.0), 3.0)
+    _, outline, _, _ = _hull_shape(points, (0.0, 0.0), 3.0)
     assert _inside(40.0, 40.0, outline)
     with pytest.warns(UserWarning, match=r"Leaves that cover tips of other groups: X 1\."):
         _warn([], {}, {}, {"X": 1})
@@ -193,7 +193,7 @@ def test_an_equal_angle_tree_has_no_covered_tips():
 
 
 def test_one_layer_in_two_figures_draws_each_at_its_own_size():
-    """The plan a layer makes — where the leaves are, where the names go — belongs to one drawing.
+    """The plan a layer makes — where the hulls are, where the names go — belongs to one drawing.
     Kept by ``id()`` of the canvas, it outlived the canvas: CPython hands a freed canvas's id to the
     next one, and a second figure using the same layer was drawn with the first one's positions."""
     layer = clades(_GROUPS)
@@ -205,7 +205,7 @@ def test_one_layer_in_two_figures_draws_each_at_its_own_size():
     assert wrong == 0
 
 
-def test_names_start_their_leaders_on_their_own_leaf():
+def test_names_start_their_leaders_on_their_own_hull():
     long = {g: f"{g} group with a long descriptive name" for g in "ABCD"}
     svg = _svg(_figure(labels=long))
     rims = [pt for _, outline in _fans(svg) for pt in outline]
@@ -215,9 +215,9 @@ def test_names_start_their_leaders_on_their_own_leaf():
         assert min(math.hypot(float(x) - a, float(y) - b) for a, b in rims) < 3.0
 
 
-def test_a_name_never_sits_on_a_thin_leaf():
-    """A leaf one branch wide can cross a name's box without any corner of the box, or any point
-    of the leaf, falling inside the other. Its edges are what cross."""
+def test_a_name_never_sits_on_a_thin_hull():
+    """A hull one branch wide can cross a name's box without any corner of the box, or any point
+    of the hull, falling inside the other. Its edges are what cross."""
     box = (0.0, 0.0, 100.0, 12.0)
     sliver = [(40.0, -50.0), (44.0, -50.0), (44.0, 60.0), (40.0, 60.0)]
     assert _hits(box, [], [sliver])
@@ -231,7 +231,7 @@ def test_leaves_go_under_the_branches():
 
 def test_most_of_a_group_gets_a_fan_and_the_strays_are_counted():
     groups = dict(_GROUPS, b1="A")                 # one A tip sits among the Bs
-    with pytest.warns(UserWarning, match=r"Tips outside their group's leaf: A 1"):
+    with pytest.warns(UserWarning, match=r"Tips outside their group's hull: A 1"):
         svg = _figure(groups).as_svg()
     assert "A" in _texts(svg)
 
@@ -287,20 +287,20 @@ def test_the_bracket_lies_just_past_its_piece_and_bows_outward():
                for p in pts) < 2.0
 
 
-def test_a_leader_never_crosses_another_groups_leaf():
-    """A leader drawn across a leaf reads as pointing at that group. Here the straight way out for
+def test_a_leader_never_crosses_another_groups_hull():
+    """A leader drawn across a hull reads as pointing at that group. Here the straight way out for
     the scattered group's long name crosses one; its name has to take another place."""
     groups = dict(_GROUPS, a1="S", b2="S", b3="S")
     labels = {g: g + " with a much longer name" for g in ("A", "B", "C", "D", "S")}
     fig = plot(loads(_NWK), layout="unrooted", style=Style(width=420, height=420))
     svg = _svg(fig + clades(groups, labels=labels))
-    leaves = [outline for _, outline in _fans(svg)]
+    hulls = [outline for _, outline in _fans(svg)]
     leaders = [((float(a), float(b)), (float(c), float(d))) for a, b, c, d in re.findall(
         r'<path d="M(-?[\d.]+),(-?[\d.]+) L(-?[\d.]+),(-?[\d.]+)" stroke="#9a9a9a"', svg)]
     assert len(leaders) == 5
     for start, end in leaders:
-        # each leader starts on its own leaf's rim; any other leaf it crosses is a fault
-        others = [o for o in leaves if min(math.dist(start, q) for q in o) > 2]
+        # each leader starts on its own hull's rim; any other hull it crosses is a fault
+        others = [o for o in hulls if min(math.dist(start, q) for q in o) > 2]
         assert not any(_cuts(start, end, o) for o in others)
 
 
@@ -316,7 +316,7 @@ def test_most_decides_how_much_of_a_group_a_fan_needs():
 
 def test_a_group_of_one_tip_is_named_without_a_fan():
     groups = dict(_GROUPS, d4="Solo")
-    with pytest.warns(UserWarning, match="Tips outside their group's leaf: D 1"):
+    with pytest.warns(UserWarning, match="Tips outside their group's hull: D 1"):
         svg = _figure(groups).as_svg()
     assert "Solo" in _texts(svg)
     assert len(_fans(svg)) == 4
@@ -341,11 +341,11 @@ def test_names_clear_the_tree_the_fans_and_each_other():
     svg = _svg(fig)
     boxes = _name_boxes(svg, set("ABCD"))
     assert len(boxes) == 4
-    leaves = [outline for _, outline in _fans(svg)]
+    hulls = [outline for _, outline in _fans(svg)]
     for x0, y0, x1, y1 in boxes.values():
         corners = [(x0, y0), (x1, y0), (x0, y1), (x1, y1), ((x0 + x1) / 2, (y0 + y1) / 2)]
-        assert not any(_inside(x, y, leaf) for x, y in corners for leaf in leaves)
-        assert not any(x0 <= x <= x1 and y0 <= y <= y1 for leaf in leaves for x, y in leaf)
+        assert not any(_inside(x, y, hull) for x, y in corners for hull in hulls)
+        assert not any(x0 <= x <= x1 and y0 <= y <= y1 for hull in hulls for x, y in hull)
         assert not any(x0 <= x <= x1 and y0 <= y <= y1 for x, y in _tips(fig).values())
     listed = list(boxes.values())
     for i, a in enumerate(listed):

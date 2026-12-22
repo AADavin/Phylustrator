@@ -120,8 +120,8 @@ def test_a_group_of_clades_is_a_target_by_its_name():
 
 
 def test_a_group_is_aimed_at_its_leaf_not_at_its_strays():
-    """B has its leaf on b1-b4 and two strays in A's corner, which lie further out. The arrow is
-    for the leaf the reader sees."""
+    """B has its hull on b1-b4 and two strays in A's corner, which lie further out. The arrow is
+    for the hull the reader sees."""
     nwk = _NWK.replace("a1:1", "a1:4")                   # a stray far out on a long branch
     groups = dict(_GROUPS, a1="B-group", a2="B-group")
     fig = _figure(clades(groups), arrows({"B-group": 4}), nwk=nwk)

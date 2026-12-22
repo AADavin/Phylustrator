@@ -83,8 +83,8 @@ def test_values_can_be_given_as_a_dict():
 
 
 def test_branches_inside_a_shaded_group_are_left_to_the_group():
-    """Inside a group's leaf the value is the group's own business, and the leaf already says the
-    group is one. The crowns, on the branches into the leaves, stay."""
+    """Inside a group's hull the value is the group's own business, and the hull already says the
+    group is one. The crowns, on the branches into the hulls, stay."""
     both = _quiet_svg(_figure(clades(_GROUPS), support(95, tips=2)))
     assert sorted(t for *_, t in _values(both)) == ["100", "95", "96", "97"]
     inside = _quiet_svg(_figure(clades(_GROUPS), support(95, tips=2, inside=True)))

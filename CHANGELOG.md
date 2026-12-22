@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The shape `clades` draws around a group is called a **hull** in the documentation and in its
+  warnings, where it was a leaf. In a tree package a leaf is a tip. No argument changes (#142).
 - Blocks placed with `loc="right"` (`legend`, `note`, the `branch_events` key) make one column.
   The first is centred beside the plotting area, and each later one goes under the one before, on
   the same left edge. They used to sit side by side, each past the last. A column that runs off the

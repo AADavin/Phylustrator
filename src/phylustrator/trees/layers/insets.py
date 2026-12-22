@@ -46,9 +46,9 @@ def inset(tips=(), *, color: str = "#1A9E8F", label: str | None = None, size: fl
     ``tips`` is the tip names to mark, as dots of ``color`` and radius ``dot``. ``label`` writes what they are, beside
     a dot of the same colour, at the top of the inset: a key that lives where its dots are.
 
-    ``size`` is the inset's side, as a share of the page's shorter side — 0.3 by default. ``loc`` is
+    ``size`` is the inset's side, as a proportion of the page's shorter side — 0.3 by default. ``loc`` is
     a corner, or ``"auto"`` (the default) to take the corner that covers least of the figure: its
-    nodes, its leaves, its names, its keys. An inset that still covers some of the tree says so in a
+    nodes, the hulls of its groups, its names, its keys. An inset that still covers some of the tree says so in a
     warning; a larger page, a wider margin on that side or a smaller ``size`` makes room.
 
     The inset is drawn last, over everything else, on a white ground inside a ``frame``
@@ -68,7 +68,7 @@ def inset(tips=(), *, color: str = "#1A9E8F", label: str | None = None, size: fl
             raise ValueError(f"inset: {len(missing)} name(s) are not tips of this tree: {shown}")
         w, h = canvas.size
         nodes = [(canvas.px(layout.x(n)), canvas.py(layout.y(n))) for n in tree.walk()]
-        leaves = [pt for plan in canvas.__dict__.get("_clade_plans", {}).values()
+        hulls = [pt for plan in canvas.__dict__.get("_clade_plans", {}).values()
                   for shape in plan["shapes"].values() if shape[1] is not None for pt in shape[1]]
         taken = canvas.obstacles()
 
@@ -81,7 +81,7 @@ def inset(tips=(), *, color: str = "#1A9E8F", label: str | None = None, size: fl
             """What the box would hide: names, keys and bars first, then the tree itself."""
             x0, y0, x1, y1 = b
             hard = sum(1 for a in taken if not (a[2] < x0 or x1 < a[0] or a[3] < y0 or y1 < a[1]))
-            soft = sum(1 for x, y in nodes + leaves if x0 <= x <= x1 and y0 <= y <= y1)
+            soft = sum(1 for x, y in nodes + hulls if x0 <= x <= x1 and y0 <= y <= y1)
             return hard, soft
 
         corners = _CORNERS if loc == "auto" else (loc,)
