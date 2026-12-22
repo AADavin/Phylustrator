@@ -243,7 +243,8 @@ def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
          gap: float | None = None, width: float | None = None, radius_pct: float = 100.0,
          opacity: float = 1.0, edge: str | None = None, edge_width: float = 0.6,
          labels=None, label_size: float | None = None, label_color: str | None = None,
-         label_offset: float = 10.0, label_once: bool = False, min_run: int = 1):
+         label_offset: float = 10.0, label_once: bool = False, min_run: int = 1,
+         label_orient: str = "upright"):
     """An outer ring of coloured arcs — one contiguous segment per tip at a fixed radius — the
     classic circular-tree "population ring". Needs a round layout — ``radial`` or ``unrooted``,
     and a flat one refuses, having no centre to draw a circle around. Each tip's arc spans the
@@ -265,9 +266,17 @@ def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
     instead names each value at the midpoint of its largest run (by tip count, with ties going to
     the first run). ``min_run`` skips labels on runs shorter than that many tips, without removing
     their coloured sectors. ``label_color`` defaults to the band's own colour.
+
+    ``label_orient="radial"`` sets each name along the ray instead, reading outward, and turned on
+    the left half so it never reads upside down. A radial name takes only its font's height along
+    the circle, so a ring of many small bands can carry many more names. In either orientation,
+    names that would overlap are spread apart along the circle, and a name moved off its band gets a
+    thin leader back to the band's middle (#143). Names that cannot all fit round the circle warn.
     Returns a layer."""
     if not isinstance(min_run, int) or min_run < 1:
         raise ValueError("min_run must be a positive integer")
+    if label_orient not in ("upright", "radial"):
+        raise ValueError(f"ring: label_orient is 'upright' or 'radial'; got {label_orient!r}")
 
     def layer(canvas, tree, layout, style):
         if layout.kind not in _ROUND:
@@ -348,24 +357,106 @@ def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
                 if previous is None or last - first > previous[2] - previous[1]:
                     largest[value] = (value, first, last)
             bands = [run for run in bands if run == largest[run[0]]]
+        family = style.label_family or style.font_family
+        r = r_out + label_offset
+        names = []
         for value, first, last in bands:
             written = said.get(value) if said is not None else value
             if written is None or written == "":
                 continue
             mid = (bound(first) + bound(last + 1)) / 2
-            r = r_out + label_offset
-            x, y = cx0 + r * math.cos(mid), cy0 + r * math.sin(mid)
-            # upright, and growing away from the tree rather than back across it
-            place = "start" if math.cos(mid) >= 0 else "end"
-            canvas.raw_text(x, y, str(written), anchor=place, size=fs,
-                            color=label_color or colors[ordered[first].name],
+            names.append((mid, str(written), label_color or colors[ordered[first].name],
+                          text_width(str(written), family=family, size=fs)))
+        if not names:
+            return
+
+        def turned(theta):
+            """The anchor and the rotation of a name at angle ``theta``: growing away from the
+            tree, never upside down."""
+            if label_orient == "radial":
+                out = math.cos(theta) >= 0
+                return ("start" if out else "end"), math.degrees(theta) + (0.0 if out else 180.0)
+            return ("start" if math.cos(theta) >= 0 else "end"), 0.0
+
+        def span(theta, wide):
+            """How far round the circle a name at ``theta`` reaches on either side, in radians."""
+            anchor, rotate = turned(theta)
+            step = math.radians(rotate)
+            ux, uy = math.cos(step), math.sin(step)
+            x, y = cx0 + r * math.cos(theta), cy0 + r * math.sin(theta)
+            along = 0.0 if anchor == "start" else -wide
+            offs = [math.remainder(math.atan2(y + a * uy + b * ux - cy0,
+                                              x + a * ux - b * uy - cx0) - theta, math.tau)
+                    for a in (along, along + wide) for b in (-fs / 2, fs / 2)]
+            return min(offs), max(offs)
+
+        at = _spread([m for m, _, _, _ in names], [span(m, w) for m, _, _, w in names], 2.0 / r)
+        if at is None:
+            at = [m for m, _, _, _ in names]
+            warnings.warn(f"ring: the {len(names)} names do not fit round the ring, so some "
+                          f"overlap. label_orient='radial', a larger min_run= or a smaller "
+                          f"label_size= makes room.", stacklevel=2)
+        for (mid, text, color, wide), theta in zip(names, at):
+            anchor, rotate = turned(theta)
+            x, y = cx0 + r * math.cos(theta), cy0 + r * math.sin(theta)
+            if abs(math.remainder(theta - mid, math.tau)) * r > 1.5:
+                # moved off its band: a thin line back to the band's middle
+                canvas.raw_line(cx0 + (r_out + 1) * math.cos(mid), cy0 + (r_out + 1) * math.sin(mid),
+                                cx0 + (r - 2) * math.cos(theta), cy0 + (r - 2) * math.sin(theta),
+                                color, 0.5)
+            canvas.raw_text(x, y, text, anchor=anchor, size=fs, color=color, rotate=rotate,
                             family=style.label_family)
             # the outermost thing on the figure, so the page has to be told about it (#89)
-            canvas.claim_text(x, y, text_width(str(written),
-                                               family=style.label_family or style.font_family,
-                                               size=fs), fs, anchor=place)
+            canvas.claim_text(x, y, wide, fs, anchor=anchor, rotate=rotate)
 
     return layer
+
+
+def _spread(want, spans, pad):
+    """Angles near ``want`` at which no two names overlap, or ``None`` if they cannot all fit.
+
+    ``spans[i]`` is how far name ``i`` reaches before and after its angle, ``(lo <= 0, hi >= 0)``.
+    The names keep their order round the circle. Neighbours that would overlap are joined into a
+    run set edge to edge, centred where its names want to be on average, and runs that then meet
+    are joined in turn. The circle is cut at the widest gap between wanted angles."""
+    n = len(want)
+    if sum(hi - lo + pad for lo, hi in spans) > math.tau:
+        return None
+    order = sorted(range(n), key=lambda i: want[i] % math.tau)
+    angles = [want[i] % math.tau for i in order]
+    if n > 1:
+        gaps = [(angles[(k + 1) % n] - angles[k]) % math.tau for k in range(n)]
+        cut = (max(range(n), key=lambda k: gaps[k]) + 1) % n
+        order = order[cut:] + order[:cut]
+        angles = angles[cut:] + angles[:cut]
+        for k in range(1, n):
+            while angles[k] < angles[k - 1]:
+                angles[k] += math.tau
+    runs: list[list[int]] = []          # positions in ``order``, set edge to edge
+
+    def place(run):
+        offs = [0.0]
+        for a, b in zip(run, run[1:]):
+            offs.append(offs[-1] + spans[order[a]][1] - spans[order[b]][0] + pad)
+        base = sum(angles[k] - o for k, o in zip(run, offs)) / len(run)
+        return [base + o for o in offs]
+
+    for k in range(n):
+        runs.append([k])
+        while len(runs) > 1:
+            last, before = place(runs[-1]), place(runs[-2])
+            a, b = order[runs[-2][-1]], order[runs[-1][0]]
+            if last[0] - before[-1] >= spans[a][1] - spans[b][0] + pad:
+                break
+            runs[-2:] = [runs[-2] + runs[-1]]
+    out = [0.0] * n
+    for run in runs:
+        if len(run) == 1:                    # clear of its neighbours: exactly where it was
+            out[order[run[0]]] = want[order[run[0]]]
+            continue
+        for k, theta in zip(run, place(run)):
+            out[order[k]] = theta
+    return out
 
 
 def rubberband(values, *, cmap: Colormap = "viridis", palette: dict | None = None,

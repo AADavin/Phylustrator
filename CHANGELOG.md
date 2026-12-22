@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bottom of the page warns (#131).
 
 ### Added
+- `ring(label_orient="radial")` sets the band names along the ray, reading outward and turned
+  on the left half, so a ring of many small bands can carry many more names (#143).
+- `ring(labels=True)` spreads names that would overlap apart along the circle, with a thin leader
+  from a moved name back to its band's middle. Names that cannot all fit round the ring warn (#143).
 - `support()` keeps its values clear of what the layers added before it recorded with
   `canvas.obstruct`: `tip_track` chips, tip names, a mark of your own. A value that would land on
   one moves along its branch, or is left out (#146).
