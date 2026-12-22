@@ -46,8 +46,9 @@ class Layout:
     #: in. A turned layout has no one axis that carries time, so a layer that needs a distance
     #: along the tree (an event part-way down a branch, a tick on the time axis) asks for it here.
     depths: dict | None = None
-    #: the length every branch was capped at, or ``None`` when the tree is drawn to scale.
-    cut: float | None = None
+    #: the length every branch was capped at, ``{node name: length}`` for chosen branches only,
+    #: or ``None`` when the tree is drawn to scale.
+    cut: float | dict | None = None
     #: the nodes whose own branch is longer than :attr:`cut`, so is drawn shortened. A figure laid
     #: out like this has to say so on the branch, or it misstates its own data.
     cut_at: frozenset = frozenset()
@@ -81,7 +82,18 @@ def _ranks(tree: Tree) -> dict[Node, int]:
     return rank
 
 
-def _cut_depths(tree: Tree, cut: float) -> dict[Node, float]:
+def capped(node: Node, length: float, cut) -> float:
+    """The length ``node``'s branch is drawn at: ``length`` capped at ``cut``, a number for every
+    branch or ``{node name: length}`` for the named branches only (#145)."""
+    if cut is None:
+        return length
+    if isinstance(cut, dict):
+        limit = cut.get(node.name) if node.name else None
+        return length if limit is None else min(length, float(limit))
+    return min(length, float(cut))
+
+
+def _cut_depths(tree: Tree, cut) -> dict[Node, float]:
     """Each node's distance from the crown with every branch capped at ``cut``.
 
     Capped branch by branch and accumulated, not capped at the end: one long branch deep in the
@@ -90,16 +102,16 @@ def _cut_depths(tree: Tree, cut: float) -> dict[Node, float]:
     depth = {tree.root: 0.0}
     for node in tree.walk():                                   # preorder: a parent before its child
         if node.parent is not None:
-            depth[node] = depth[node.parent] + min(float(node.length or 0.0), cut)
+            depth[node] = depth[node.parent] + capped(node, float(node.length or 0.0), cut)
     return depth
 
 
-def cut_branches(tree: Tree, cut: float | None) -> frozenset:
+def cut_branches(tree: Tree, cut) -> frozenset:
     """The nodes whose own branch is longer than ``cut``, so is drawn shortened."""
     if cut is None:
         return frozenset()
-    return frozenset(n for n in tree.walk()
-                     if n.parent is not None and float(n.length or 0.0) > cut)
+    return frozenset(n for n in tree.walk() if n.parent is not None
+                     and capped(n, float(n.length or 0.0), cut) < float(n.length or 0.0))
 
 
 def along_branch(layout: "Layout", node: Node, at: float) -> tuple[float, float]:
@@ -126,7 +138,7 @@ def along_branch(layout: "Layout", node: Node, at: float) -> tuple[float, float]
 
 
 def _distance_from_crown(tree: Tree, cladogram: bool, align_tips: bool = False,
-                         cut: float | None = None) -> dict[Node, float]:
+                         cut=None) -> dict[Node, float]:
     """Each node's distance from the crown (root node at 0): branch-length distance, or edge-rank when
     the tree carries no lengths (or a cladogram is asked for).
 
@@ -163,7 +175,7 @@ ORIENTATIONS = ("right", "down", "left", "up")
 
 
 def _turned(kind: str, tree: Tree, *, stem: bool, cladogram: bool, orientation: str,
-            align_tips: bool, cut: float | None = None) -> Layout:
+            align_tips: bool, cut: float | dict | None = None) -> Layout:
     """The coordinates of a rooted tree facing any of the four ways: depth along one axis of the
     page, tip order along the other.
 
@@ -195,7 +207,7 @@ def _turned(kind: str, tree: Tree, *, stem: bool, cladogram: bool, orientation: 
 
 def rectangular(tree: Tree, *, stem: bool = True, cladogram: bool = False,
                 orientation: str = "right", align_tips: bool = False,
-                cut: float | None = None) -> Layout:
+                cut: float | dict | None = None) -> Layout:
     """Phylogram: distance from the origin along one axis, tip order along the other, with each
     branch drawn as a connector and a run meeting at a right angle. With ``stem`` (the default) the
     origin is the start of the root branch and the crown sits at ``root.length``; otherwise the
@@ -210,7 +222,7 @@ def rectangular(tree: Tree, *, stem: bool = True, cladogram: bool = False,
 
 
 def radial(tree: Tree, *, stem: bool = False, start: float = 0.0, end: float = 350.0,
-           cladogram: bool = False, align_tips: bool = False, cut: float | None = None) -> Layout:
+           cladogram: bool = False, align_tips: bool = False, cut: float | dict | None = None) -> Layout:
     """Circular phylogram: **radius** = distance from the crown at the centre, **angle** = tip order
     over ``[start, end)`` degrees. Leaving a small gap (the default ``end=350``) keeps the first and
     last tips from colliding at the seam.
@@ -235,7 +247,7 @@ def radial(tree: Tree, *, stem: bool = False, start: float = 0.0, end: float = 3
 
 def diagonal(tree: Tree, *, stem: bool = True, cladogram: bool = False,
              orientation: str = "right", align_tips: bool = False,
-             cut: float | None = None) -> Layout:
+             cut: float | dict | None = None) -> Layout:
     """Rooted tree whose branches are straight slanted segments from parent to child — the shape of a
     textbook or TikZ diagram, rather than the right-angle connectors of ``rectangular``.
 
@@ -409,7 +421,7 @@ def _fit_turn(coords: dict, aspect: float) -> None:
 
 
 def unrooted(tree: Tree, *, stem: bool = False, cladogram: bool = False,
-             cut: float | None = None, daylight: bool | int | str = False,
+             cut: float | dict | None = None, daylight: bool | int | str = False,
              aspect: float = 1.0) -> Layout:
     """Equal-angle layout: place the root at the origin and give each subtree an angular wedge
     proportional to its leaf count, stepping out along each branch. Rootless by nature, so ``stem`` is
@@ -449,8 +461,7 @@ def unrooted(tree: Tree, *, stem: bool = False, cladogram: bool = False,
             span = (a1 - a0) * counts[child] / counts[node]
             mid = a + span / 2
             length = 1.0 if cladogram else (child.length or 1.0)
-            if cut is not None:
-                length = min(length, cut)
+            length = capped(child, length, cut)
             place(child, x + length * math.cos(mid), y + length * math.sin(mid), a, a + span)
             a += span
 

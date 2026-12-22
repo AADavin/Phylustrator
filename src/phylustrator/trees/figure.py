@@ -130,7 +130,7 @@ class Figure:
     def __init__(self, tree: Tree, *, layout: str = "rectangular", stem: bool = True,
                  style: Style | None = None, dashed=None, skeleton: bool = True,
                  cladogram: bool = False, orientation: str = "right", align_tips: bool = False,
-                 cut: float | None = None, daylight: bool | int | str = False,
+                 cut: float | dict | None = None, daylight: bool | int | str = False,
                  layers: tuple[Layer, ...] = ()) -> None:
         if layout not in _LAYOUTS:
             raise ValueError(f"unknown layout {layout!r}; choose from {sorted(_LAYOUTS)}")
@@ -142,7 +142,18 @@ class Figure:
                              f"which spreads it over the whole circle; the {layout} layout places "
                              f"its branches along an axis or an angle of its own, so there is no "
                              f"daylight to share out")
-        if cut is not None and not (float(cut) > 0.0):
+        if isinstance(cut, dict):
+            named = {n.name for n in tree.walk() if n.name}
+            unknown = sorted(str(k) for k in cut if k not in named)
+            if unknown:
+                raise ValueError(f"cut= names branches by the node below them, and the tree has no "
+                                 f"node called {', '.join(unknown[:5])}")
+            bad = {k: v for k, v in cut.items() if not (float(v) > 0.0)}
+            if bad:
+                raise ValueError(f"cut= gives each named branch the length to draw it at, so each "
+                                 f"has to be positive; got {bad}")
+            cut = {k: float(v) for k, v in cut.items()}
+        elif cut is not None and not (float(cut) > 0.0):
             raise ValueError(f"cut= is the length to cap a branch at, so it has to be positive; "
                              f"got {cut}")
         if align_tips and layout not in _ALIGNS:
@@ -163,7 +174,7 @@ class Figure:
         self.align_tips = align_tips
         # cap every branch at this length, so one absurd branch does not take the whole page. The
         # figure marks what it cut: a tree drawn out of scale has to say so.
-        self.cut = float(cut) if cut is not None else None
+        self.cut = cut if isinstance(cut, dict) or cut is None else float(cut)
         # spread an unrooted tree over the whole circle rather than leaving one side of it empty
         self.daylight = daylight
         self.style = style or Style()
@@ -369,7 +380,7 @@ class Figure:
 def plot(tree: Tree, *, layout: str = "rectangular", stem: bool = True,
          style: Style | None = None, dashed=None, skeleton: bool = True,
          cladogram: bool = False, orientation: str = "right",
-         align_tips: bool = False, cut: float | None = None,
+         align_tips: bool = False, cut: float | dict | None = None,
          daylight: bool | int | str = False) -> Figure:
     """Start a figure for ``tree``. Add layers with ``+``, then :meth:`Figure.save`. ``dashed`` is an
     optional set of node names whose branches are drawn dashed (e.g. extinct lineages). Set
@@ -399,7 +410,10 @@ def plot(tree: Tree, *, layout: str = "rectangular", stem: bool = True,
     ``cut`` caps every branch at that length. One branch of 10 in a tree whose others are 0.1 to 1
     sets the scale and collapses the rest, which is what a gene tree with a capped branch looks
     like. Each branch it shortens is marked on the drawing with a break and its true length, since
-    a figure out of scale that does not say so misstates its data.
+    a figure out of scale that does not say so misstates its data. ``cut={node name: length}``
+    shortens only the named branches, each to its own length, and leaves every other branch at its
+    true length: the two long stems of a tree rooted between two domains, say (#145). A branch is
+    named by the node below it.
 
     The right and bottom margins are **automatic** unless the style pins them: the panel narrows
     until the tip names, the chips past them and any key placed beside the figure all fit the page.

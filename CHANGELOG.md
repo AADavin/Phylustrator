@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bottom of the page warns (#131).
 
 ### Added
+- `plot(cut={node name: length})` shortens only the named branches, each to its own length, with
+  the same break mark and true length that `cut=` draws. Every other branch keeps its true length
+  (#145).
 - `legend(shape=...)` draws round, ring, triangle, diamond, star or cross swatches, so a key can
   match the marks on the tree. One entry can carry its own mark and edge as a dict:
   `{"color": ..., "shape": ..., "stroke": ..., "stroke_width": ...}` (#129).
