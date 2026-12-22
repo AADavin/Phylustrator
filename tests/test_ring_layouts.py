@@ -187,7 +187,7 @@ def _runs(order, values, **kw):
 
 
 def test_an_open_ring_keeps_the_two_end_runs_apart():
-    """A radial tree leaves a seam, so the first and last tips are not neighbours."""
+    """Left open, the first and last runs are not neighbours, whatever they hold."""
     values = {"A": "x", "B": "y", "C": "y", "D": "x"}
     assert [r[0] for r in _runs("ABCD", values)] == ["x", "y", "x"]
 

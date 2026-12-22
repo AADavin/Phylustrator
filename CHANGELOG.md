@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- `ring()` on a radial tree is closed at any number of tips. Its first and last arcs meet halfway
+  across the seam, as on an unrooted tree. Before, they reached out by half the spacing to their
+  inner neighbour: with few tips they overlapped across the seam, and with many they left a hole
+  in it (#140).
+- `ring()` on a radial tree claims the room it takes, so the page holds it. On a lopsided tree the
+  ring stands well past the tree on its short side, and it ran off the page there (#141).
+- `title()` goes above whatever the layers before it drew over the panel, such as a ring's band
+  names, and an automatic top margin grows to hold it. It used to land on them (#141).
+
 ## [0.23.0] - 2026-12-21
 
 ### Added

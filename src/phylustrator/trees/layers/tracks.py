@@ -197,9 +197,9 @@ def _bands(ordered, colors, values, *, closed: bool = False):
     A band is a run and not a value: two groups of tips that happen to carry the same name are two
     bands on the ring, and naming them once between them would put the name in the gap.
 
-    ``closed`` says the ring's last sector reaches round to its first, which an unrooted tree's
-    does. Then the run at the end and the run at the start are neighbours like any other pair, so
-    a band straddling that point is one band and is named once. Its last index runs past the end of
+    ``closed`` says the ring's last sector reaches round to its first, which every ring's does.
+    Then the run at the end and the run at the start are neighbours like any other pair, so a band
+    straddling that point is one band and is named once. Its last index runs past the end of
     the list to say so, and the caller adds a turn to the angle it reads there."""
     runs: list[list] = []
     for i, leaf in enumerate(ordered):
@@ -240,7 +240,8 @@ def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
     and a flat one refuses, having no centre to draw a circle around. Each tip's arc spans the
     angle halfway to its neighbours, so same-coloured neighbours merge into a band. On an unrooted
     tree the angle is measured from the root after layout, including any daylight adjustments.
-    The last and first tips are neighbours too, so their arcs meet halfway around the gap.
+    The last and first tips are neighbours too, so their arcs meet halfway across the gap between
+    them, and the ring is closed at any number of tips; on a radial tree that gap is the seam.
     ``edge`` outlines every sector in one colour (so a white sector still shows). ``radius_pct``
     sets the ring's radius as that percentile of the tip distances (100 = at the
     outermost tip; lower brings it in, so a few long branches can extend past it instead of blowing
@@ -290,14 +291,12 @@ def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
         stroke_width = edge_width if edge else 0.4
         ordered = sorted(leaves, key=lambda lf: ang[lf.name])
         a = [ang[lf.name] for lf in ordered]
-        # Only a radial tree has open ends. On an unrooted tree the last and first tips
-        # share one boundary, even when the gaps on either side are very different.
-        if layout.kind == "unrooted":
-            start = (a[-1] - math.tau + a[0]) / 2
-            end = start + math.tau
-        else:
-            start = a[0] - (a[1] - a[0]) / 2
-            end = a[-1] + (a[-1] - a[-2]) / 2
+        # The last and first tips are neighbours, so they share one boundary halfway across the
+        # gap between them: the radial layout's seam, or whatever gap an unrooted tree leaves.
+        # Reaching out by half the inner spacing instead closed the seam or left it open
+        # depending on the number of tips (#140).
+        start = (a[-1] - math.tau + a[0]) / 2
+        end = start + math.tau
         b = [start] + [(a[i - 1] + a[i]) / 2 for i in range(1, n)] + [end]
         for i, lf in enumerate(ordered):
             color = colors.get(lf.name)
@@ -314,9 +313,10 @@ def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
                     stroke_width=stroke_width,
                     opacity=opacity,
                 )
-                if layout.kind == "unrooted":
-                    # The root can be well off the page centre, so claim each drawn sector's bounds.
-                    canvas.claim_box(*_sector_box(cx0, cy0, r_in, r_out, b[i], b[i + 1], stroke_width / 2))
+                # The page is fitted to the tree, but the ring stands at the farthest tip's radius
+                # all the way round, so it is past the tree on a lopsided tree's short side; and an
+                # unrooted tree's root can be well off the page centre. Claim what is drawn (#141).
+                canvas.claim_box(*_sector_box(cx0, cy0, r_in, r_out, b[i], b[i + 1], stroke_width / 2))
         if not labels:
             return
         said = labels if isinstance(labels, dict) else None

@@ -10,6 +10,8 @@ from __future__ import annotations
 import math
 import warnings
 
+from ...render import text_width
+
 #: A key drawn inside the plotting area sits on top of the tree, and a branch running under the
 #: letters makes both unreadable. Every key here paints this behind itself first: the page colour,
 #: no border, so it reads as a gap in the tree rather than as a box someone added.
@@ -401,13 +403,22 @@ def title(text: str, *, size: float | None = None, dy: float = 0.0, color: str |
     ``note`` pins text to a corner, which is where something *about* a figure belongs; a title
     belongs over the middle of it. ``size`` defaults to half again the style's font, ``dy`` nudges
     it in pixels (negative up), and the title stays on the page even on a thin top margin. Give the
-    figure a larger ``margin_top`` when the title sits too close to the tree."""
+    figure a larger ``margin_top`` when the title sits too close to the tree.
+
+    It goes above whatever the layers before it wrote over the panel, such as a ring's band names
+    on a round tree, and claims its own room. An automatic top margin then grows to hold it."""
 
     def layer(canvas, tree, layout, style):
         w, _ = canvas.size
         fs = size if size is not None else style.font_size * 1.4
-        # halfway up the top margin, but never so high that the page edge cuts it
-        y = max(style.margin_at("top") * 0.5, fs * 0.75) + dy
+        top = style.margin_at("top")
+        # halfway up the top margin, and clear of anything already drawn up there (#141)
+        y = min(top * 0.5, canvas.claimed("top", top) - fs * 0.9)
+        canvas.claim_text(w / 2, y + dy,
+                          text_width(text, family=style.font_family, size=fs, weight=weight),
+                          fs, anchor="middle")
+        # never so high that the page edge cuts it, on a top margin set by hand that cannot grow
+        y = max(y, fs * 0.75) + dy
         canvas.raw_text(w / 2, y, text, anchor="middle", size=fs,
                         color=color or style.label_color, weight=weight)
 
