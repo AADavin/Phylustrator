@@ -16,7 +16,7 @@ import pytest
 from phylustrator import Style
 from phylustrator.render import text_width
 from phylustrator.trees import clades, loads, plot
-from phylustrator.trees.layers.groups import _cuts, _hits, _hull_shape, _inside, _warn
+from phylustrator.trees.layers.groups import _cuts, _hits, _hull, _hull_shape, _inside, _warn
 
 # four groups of four, joined at a three-way root the way a tool writes an unrooted tree
 _NWK = ("(((a1:1,a2:1):1,(a3:1,a4:1):1):2,((b1:1,b2:1):1,(b3:1,b4:1):1):2,"
@@ -173,6 +173,37 @@ def test_random_fans_keep_every_node_inside_one_clean_outline():
         outline = drawn[1]
         assert all(_inside(x, y, outline) for x, y in points)
         assert not _crossing(outline)
+
+
+def _past(q, poly) -> float:
+    """How far ``q`` lies outside a convex polygon, 0 inside it."""
+    if _inside(*q, poly):
+        return 0.0
+    best = math.inf
+    for a, b in zip(poly, poly[1:] + poly[:1]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        length = dx * dx + dy * dy
+        s = 0.0 if length == 0 else max(0.0, min(1.0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / length))
+        best = min(best, math.dist(q, (a[0] + dx * s, a[1] + dy * s)))
+    return best
+
+
+def test_a_hull_stays_close_to_its_branches():
+    """#144: the round end used to swing far out past the branches where the outline turned a
+    sharp corner, 107 px on these fans. Now it stands at most a few pixels past ``pad``."""
+    import random
+    rng = random.Random(11)
+    for _ in range(150):
+        width = rng.uniform(0.05, 1.6)
+        points = []
+        for _ in range(rng.randint(3, 80)):
+            a = rng.uniform(-width / 2, width / 2)
+            r = rng.uniform(20, 300) * rng.choice((1, 1, 1, 0.3))
+            points.append((r * math.cos(a), r * math.sin(a)))
+        outline = _hull_shape(points, (0.0, 0.0), 3.0)[1]
+        grown = _hull([(0.0, 0.0)] + [(x + 3 * math.cos(k * math.pi / 32), y + 3 * math.sin(k * math.pi / 32))
+                                      for x, y in points for k in range(64)])
+        assert max(_past(q, grown) for q in outline) < 10.0
 
 
 def test_a_leaf_that_covers_another_groups_tip_is_said():

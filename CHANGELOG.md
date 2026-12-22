@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The hull `clades` draws round a group is a B-spline on evenly spaced points of the group's
+  padded convex hull, grown by the least margin that still holds every branch. It stays within a
+  few pixels of `pad` past the branches. The old curve was drawn through the hull's corners and
+  pulled out to hold the ones it missed, and on a wide radial group it bulged tens of pixels past
+  the farthest tip: on random 3,000-tip trees, 37 px at worst against 23 px now, and on random
+  fans 107 px outside the padded hull against 7 px now (#144).
 - The shape `clades` draws around a group is called a **hull** in the documentation and in its
   warnings, where it was a leaf. In a tree package a leaf is a tip. No argument changes (#142).
 - Blocks placed with `loc="right"` (`legend`, `note`, the `branch_events` key) make one column.

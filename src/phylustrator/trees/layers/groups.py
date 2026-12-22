@@ -229,118 +229,107 @@ def _cubic(p0, c1, c2, p3, steps: int = 10):
     return out
 
 
-def _through(ctrl):
-    """A centripetal Catmull-Rom curve through ``ctrl[1:-1]``, as cubic Bezier segments
-    ``(start, c1, c2, end)``; ``ctrl[0]`` and ``ctrl[-1]`` only set the end tangents. Centripetal —
-    each span weighted by the square root of its length — is the form that never loops or cusps
-    when the control points are unevenly spaced, as a hull's are."""
+def _bspline(ctrl):
+    """A uniform cubic B-spline on ``ctrl``, as cubic Bezier segments ``(start, c1, c2, end)``.
+
+    It passes near its control points rather than through them, and it never leaves the polygon
+    they make. A point given three times in a row is one the curve passes through, with a corner."""
     out = []
-    for i in range(1, len(ctrl) - 2):
-        p0, p1, p2, p3 = ctrl[i - 1], ctrl[i], ctrl[i + 1], ctrl[i + 2]
-        d1 = max(math.dist(p0, p1), 1e-6) ** 0.5
-        d2 = max(math.dist(p1, p2), 1e-6) ** 0.5
-        d3 = max(math.dist(p2, p3), 1e-6) ** 0.5
-        c1 = tuple((d1 * d1 * p2[k] - d2 * d2 * p0[k] + (2 * d1 * d1 + 3 * d1 * d2 + d2 * d2) * p1[k])
-                   / (3 * d1 * (d1 + d2)) for k in (0, 1))
-        c2 = tuple((d3 * d3 * p1[k] - d2 * d2 * p3[k] + (2 * d3 * d3 + 3 * d3 * d2 + d2 * d2) * p2[k])
-                   / (3 * d3 * (d3 + d2)) for k in (0, 1))
-        out.append((p1, c1, c2, p2))
+    for i in range(len(ctrl) - 3):
+        p0, p1, p2, p3 = ctrl[i:i + 4]
+        out.append((((p0[0] + 4 * p1[0] + p2[0]) / 6, (p0[1] + 4 * p1[1] + p2[1]) / 6),
+                    ((2 * p1[0] + p2[0]) / 3, (2 * p1[1] + p2[1]) / 3),
+                    ((p1[0] + 2 * p2[0]) / 3, (p1[1] + 2 * p2[1]) / 3),
+                    ((p1[0] + 4 * p2[0] + p3[0]) / 6, (p1[1] + 4 * p2[1] + p3[1]) / 6)))
     return out
 
 
-def _nearest(point, polygon):
-    """The point of a closed polygon's edges nearest ``point``."""
-    best, far = polygon[0], math.inf
-    for a, b in zip(polygon, polygon[1:] + polygon[:1]):
-        dx, dy = b[0] - a[0], b[1] - a[1]
-        length = dx * dx + dy * dy
-        s = 0.0 if length == 0 else max(0.0, min(1.0, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / length))
-        q = (a[0] + dx * s, a[1] + dy * s)
-        gap = math.dist(point, q)
-        if gap < far:
-            best, far = q, gap
-    return best
+#: The spacing of a hull's control points, as a proportion of its length from the crown. Wider
+#: spacing makes a rounder shape, which has to stand further out to hold the corners it rounds.
+_SMOOTH = 0.08
+
+#: Sixteen directions to grow each branch point in, so a grown hull is round at its corners.
+_TURNS = tuple((math.cos(k * math.pi / 8), math.sin(k * math.pi / 8)) for k in range(16))
 
 
 def _hull_shape(points, crown, pad: float):
     """A group's hull: its SVG path, the same outline as a polygon, the angle it opens towards, and
     the point on its rim there.
 
-    The outline is the convex hull of the group's branches, grown by ``pad``, with the crown as one
-    corner. That hull has many corners packed close together, and a curve through all of them would
-    only trace it; so the rim is thinned to a few control points first, and drawn through them as a
-    smooth curve (:func:`_through`). Where the curve leaves out a corner the thinning dropped, the
-    control points either side of it are pulled towards it until it holds every one: no branch pokes
-    out of its own hull, and the hull stays round rather than tracing its corners. The
-    crown stands in for the control point before the first and after the last, so the two sides
-    leave it straight and turn into the rim without a kink."""
-    grow = ((1, 0), (-1, 0), (0, 1), (0, -1), (0.7, 0.7), (-0.7, 0.7), (0.7, -0.7), (-0.7, -0.7))
-    grown = [crown] + [(x + dx * pad, y + dy * pad) for x, y in points for dx, dy in grow]
-    hull = _hull(grown)
-    if len(hull) < 3:
+    The shape has to hold every branch of the group with ``pad`` pixels to spare, and it has a
+    point at the crown, two straight sides and a round end. It is a B-spline (:func:`_bspline`) on
+    control points spaced evenly round the convex hull of the branches, with the crown given three
+    times so the curve keeps its point there. A B-spline never leaves its control points' polygon,
+    so it cannot swing out past them; it rounds each corner off instead. So the hull the control
+    points sit on is grown by ``pad`` and by the least extra that lets the curve still hold the
+    branches. No part of the shape is further from the branches than that, where a curve drawn
+    through the corners and pulled out to hold the ones it missed bulged far past them (#144)."""
+    base = _hull(points) or list(points)
+
+    def grown(r):
+        """The hull of the branches grown by ``r``, with the crown as its first corner."""
+        hull = _hull([crown] + [(x + dx * r, y + dy * r) for x, y in base for dx, dy in _TURNS])
+        k = hull.index(crown) if crown in hull else min(range(len(hull)),
+                                                        key=lambda i: math.dist(hull[i], crown))
+        return hull[k:] + hull[:k]
+
+    held = grown(pad)
+    if len(held) < 3:
         return None
-    k = hull.index(crown) if crown in hull else min(range(len(hull)),
-                                                    key=lambda i: math.dist(hull[i], crown))
-    hull = hull[k:] + hull[:k]
-    tip, rim = hull[0], hull[1:]
-    span = max(math.dist(tip, v) for v in rim)
-    keep = [0]
-    for i in range(1, len(rim) - 1):
-        if math.dist(rim[i], rim[keep[-1]]) >= 0.14 * span:
-            keep.append(i)
-    if len(keep) > 1 and math.dist(rim[-1], rim[keep[-1]]) < 0.07 * span:
-        keep.pop()
-    keep.append(len(rim) - 1)
-    def trace(ctrl):
-        segments = _through([tip] + ctrl + [tip])
-        outline = [tip, ctrl[0]]
-        for seg in segments:
+    tip = held[0]
+    gap = _SMOOTH * max(math.dist(tip, v) for v in held[1:])
+
+    def shape(extra):
+        """The curve on the hull grown by ``pad + extra``, and its outline as a polygon."""
+        corners = grown(pad + extra)
+        loop = corners + [corners[0]]
+        # evenly spaced along the outline, from the crown round to it again; a corner between two
+        # of them is left to the curve to round
+        lengths = [math.dist(a, b) for a, b in zip(loop, loop[1:])]
+        total = sum(lengths)
+        count = max(4, round(total / gap))
+        ctrl, edge, walked = [], 0, 0.0
+        for k in range(1, count):
+            at = total * k / count
+            while walked + lengths[edge] < at:
+                walked += lengths[edge]
+                edge += 1
+            a, b = loop[edge], loop[edge + 1]
+            f = (at - walked) / lengths[edge] if lengths[edge] else 0.0
+            ctrl.append((a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))
+        # the first and the last segment run straight along a side, from the crown and back to it
+        segments = _bspline([tip] * 3 + ctrl + [tip] * 3)
+        outline = [tip, segments[0][3]]
+        for seg in segments[1:-1]:
             outline += _cubic(*seg)
         return segments, outline
 
-    def missed(outline, skip):
-        return [i for i in range(len(rim)) if i not in skip and not _inside(*rim[i], outline)]
+    def holds(outline):
+        return all(_inside(x, y, outline) for x, y in held[1:])
 
-    ctrl = [rim[i] for i in keep]
-    segments, outline = trace(ctrl)
-    out = missed(outline, set(keep))
-    for _ in range(80):
-        if not out:
-            break
-        # a corner the curve misses: pull the two control points either side of it towards it, the
-        # nearer one harder, by what it misses by — the hull grows only where something stuck out
-        for i in out:
-            near = _nearest(rim[i], outline)
-            miss = max(math.dist(rim[i], near), 1e-6)
-            ux, uy = (rim[i][0] - near[0]) / miss, (rim[i][1] - near[1]) / miss
-            after = next((j for j, k in enumerate(keep) if k > i), len(keep) - 1)
-            before = max(after - 1, 0)
-            span_k = max(keep[after] - keep[before], 1)
-            for j, w in ((before, (keep[after] - i) / span_k), (after, (i - keep[before]) / span_k)):
-                step = (miss + 0.5) * w
-                ctrl[j] = (ctrl[j][0] + ux * step, ctrl[j][1] + uy * step)
-        if any(math.dist(tip, c) > 2 * span for c in ctrl):
-            break                                   # running away: give up on pulling
-        segments, outline = trace(ctrl)
-        out = missed(outline, set(keep))
-    # still a corner out: put corners back instead, the furthest out first, which ends at worst
-    # with every corner of the hull a control point
-    if out:
-        ctrl = [rim[i] for i in keep]
-        while True:
-            segments, outline = trace(ctrl)
-            out = missed(outline, set(keep))
-            if not out or len(keep) == len(rim):
-                break
-            keep = sorted(keep + [max(out, key=lambda i: math.dist(rim[i], _nearest(rim[i], outline)))])
-            ctrl = [rim[i] for i in keep]
-    if out or any(not _inside(x, y, outline) for x, y in points):
+    # the least extra that holds: double until it holds, then halve the interval between
+    lo, hi = 0.0, 0.25 * gap
+    segments, outline = shape(hi)
+    while not holds(outline) and hi < 4 * gap:
+        lo, hi = hi, 2 * hi
+        segments, outline = shape(hi)
+    if holds(outline):
+        for _ in range(5):
+            mid = (lo + hi) / 2
+            tried = shape(mid)
+            if holds(tried[1]):
+                hi, (segments, outline) = mid, tried
+            else:
+                lo = mid
+    else:
         # the hull itself, which holds everything by construction
-        segments = [(a, a, b, b) for a, b in zip(rim, rim[1:])]
-        outline = [tip] + rim
-        ctrl = rim
-    d = [f"M{tip[0]:.2f},{tip[1]:.2f}", f"L{ctrl[0][0]:.2f},{ctrl[0][1]:.2f}"]
-    for _, c1, c2, end in segments:
+        rim = held[1:]
+        segments = ([(tip, tip, rim[0], rim[0])] + [(a, a, b, b) for a, b in zip(rim, rim[1:])]
+                    + [(rim[-1], rim[-1], tip, tip)])
+        outline = held
+    start = segments[0][3]
+    d = [f"M{tip[0]:.2f},{tip[1]:.2f}", f"L{start[0]:.2f},{start[1]:.2f}"]
+    for _, c1, c2, end in segments[1:-1]:
         d.append(f"C{c1[0]:.2f},{c1[1]:.2f} {c2[0]:.2f},{c2[1]:.2f} {end[0]:.2f},{end[1]:.2f}")
     d.append("Z")
     begin, extent = _wedge(points, crown)
@@ -489,7 +478,8 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
 
     Each group that holds more than ``most`` of its tips on one clean side of one branch is shaded
     with a hull: a point at its crown, straight sides, and a round end ``pad`` pixels past its
-    outermost branches, so it reads as the stretch of tree the group occupies. The hull is drawn
+    outermost branches, and a few pixels more where it rounds a corner, so it reads as the stretch
+    of tree the group occupies. The hull is drawn
     **behind** the branches. ``color`` fills every hull, or ``palette={group: colour}`` gives some
     their own; ``stroke`` is the thin outline, ``None`` for none. Thin branches suit it:
     ``Style(branch_width=0.7)``. Draw the tree equal-angle — ``layout="unrooted"`` without
