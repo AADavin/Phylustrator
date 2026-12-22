@@ -9,7 +9,9 @@ through cairosvg, falling back to ``.svg`` (with a note) when it is absent.
 
 from __future__ import annotations
 
+import datetime
 import math
+import os
 import re
 import warnings
 from collections.abc import Collection
@@ -203,6 +205,31 @@ def label_box(x: float, y: float, wide: float, tall: float, *, anchor: str = "st
 #: The page's origin is its top-left corner, so right and bottom run out to larger numbers and left
 #: and top to smaller ones. Read by :meth:`Canvas.claim` and by the figure's automatic margin fit.
 OUTWARD = {"left": -1, "top": -1, "right": 1, "bottom": 1}
+
+
+def _write_pdf(cairosvg, data: bytes, path: Path) -> None:
+    """Write ``data`` as a PDF, dated ``SOURCE_DATE_EPOCH`` when that is set (#111).
+
+    cairo writes the time of the run into every PDF, so two saves of one figure differ. It can be
+    told another date before the file is finished, which cairosvg's one-call conversion does not
+    allow; so the conversion is done in its two steps here."""
+    epoch = os.environ.get("SOURCE_DATE_EPOCH", "").strip()
+    if not epoch:
+        cairosvg.svg2pdf(bytestring=data, write_to=str(path))
+        return
+    try:
+        stamp = datetime.datetime.fromtimestamp(int(epoch), datetime.timezone.utc)
+    except (ValueError, OverflowError, OSError):
+        raise ValueError(f"SOURCE_DATE_EPOCH is a whole number of seconds since 1970; "
+                         f"got {epoch!r}") from None
+    import cairocffi
+    from cairosvg.parser import Tree
+    from cairosvg.surface import PDFSurface
+
+    surface = PDFSurface(Tree(bytestring=data), str(path), 96)
+    for key in (cairocffi.PDF_METADATA_CREATE_DATE, cairocffi.PDF_METADATA_MOD_DATE):
+        surface.cairo.set_metadata(key, stamp.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    surface.finish()
 
 
 class Canvas:
@@ -699,7 +726,11 @@ class Canvas:
 
     def save(self, path: str | Path) -> Path:
         """Write the figure; format follows the extension (``.svg`` direct, ``.pdf`` / ``.png`` via
-        cairosvg, falling back to ``.svg`` with a note if cairosvg is missing)."""
+        cairosvg, falling back to ``.svg`` with a note if cairosvg is missing).
+
+        A PDF carries the date it was made. With the environment variable ``SOURCE_DATE_EPOCH`` set
+        to a number of seconds since 1970, as for a reproducible build, it carries that date instead,
+        so the same figure gives the same bytes on every run (#111)."""
         path = Path(path)
         ext = path.suffix.lower()
         svg = self.as_svg()
@@ -718,7 +749,7 @@ class Canvas:
             self._warn_about_missing_fonts()
             data = svg.encode()
             if ext == ".pdf":
-                cairosvg.svg2pdf(bytestring=data, write_to=str(path))
+                _write_pdf(cairosvg, data, path)
             else:
                 cairosvg.svg2png(bytestring=data, write_to=str(path), scale=2.0)
             return path
