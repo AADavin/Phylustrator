@@ -7,7 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Blocks placed with `loc="right"` (`legend`, `note`, the `branch_events` key) make one column.
+  The first is centred beside the plotting area, and each later one goes under the one before, on
+  the same left edge. They used to sit side by side, each past the last. A column that runs off the
+  bottom of the page warns (#131).
+
 ### Fixed
+- A key's patch (`legend`, `colorbar`) and the `inset` square are painted in the page colour,
+  the style's `background`, not always white. A transparent page keeps a white patch (#137).
+- `legend(inset=...)` with `loc="right"` or `loc="below"` warns that it is ignored, where it did
+  nothing without a word (#131).
 - `ring()` on a radial tree is closed at any number of tips. Its first and last arcs meet halfway
   across the seam, as on an unrooted tree. Before, they reached out by half the spacing to their
   inner neighbour: with few tips they overlapped across the seam, and with many they left a hole

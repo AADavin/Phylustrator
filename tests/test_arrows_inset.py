@@ -182,10 +182,17 @@ def test_unknown_names_and_an_empty_dict_are_refused():
 
 # --- inset -------------------------------------------------------------------------------------
 
+_PATCH = re.compile(r'<rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)" '
+                    r'fill="white"')
+
+
+def _patch(svg):
+    """The inset's own square: a rectangle in the page colour that is not the page itself."""
+    return next(m for m in _PATCH.finditer(svg) if (float(m[1]), float(m[2])) != (0.0, 0.0))
+
+
 def _frame(svg):
-    x, y, w, h = map(float, re.search(
-        r'<rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)" fill="#ffffff"',
-        svg).groups())
+    x, y, w, h = map(float, _patch(svg).groups())
     return x, y, x + w, y + h
 
 
@@ -209,7 +216,7 @@ def test_the_inset_marks_its_tips_and_writes_its_key():
 
 def test_the_inset_is_drawn_over_everything():
     svg = _svg(_figure(inset(), tip_labels()))
-    assert svg.index('fill="#ffffff"') > svg.rindex(">d4<")
+    assert _patch(svg).start() > svg.rindex(">d4<")
 
 
 def test_the_inset_takes_a_free_corner():

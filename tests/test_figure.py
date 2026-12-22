@@ -205,7 +205,7 @@ def test_a_key_clears_the_tree_behind_it():
     key = (plot(tree) + color_branches({"A": "x", "B": "y", "C": "x", "D": "y"})
            + legend("state")).as_svg()
     for svg in (bar, key):
-        assert '<rect' in svg and 'fill="#ffffff"' in svg
+        assert len(re.findall(r'<rect [^>]*fill="white"', svg)) == 2, "the page, then the key's patch"
 
 
 def test_headroom_pushes_the_tree_down_and_leaves_the_bottom_alone():
@@ -323,7 +323,7 @@ def _swatches(svg):
 def _backdrop(svg):
     """The white patch the legend paints behind itself — the block's own box."""
     boxes = re.findall(r'<rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)" '
-                       r'fill="#ffffff"', svg)
+                       r'fill="white"', svg)
     boxes = [tuple(float(v) for v in b) for b in boxes if (float(b[0]), float(b[1])) != (0.0, 0.0)]
     assert len(boxes) == 1, f"expected one backdrop, found {len(boxes)}"
     return boxes[0]

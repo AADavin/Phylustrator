@@ -12,15 +12,17 @@ import warnings
 
 from ...render import text_width
 
-#: A key drawn inside the plotting area sits on top of the tree, and a branch running under the
-#: letters makes both unreadable. Every key here paints this behind itself first: the page colour,
-#: no border, so it reads as a gap in the tree rather than as a box someone added.
-_KEY_BACKDROP = "#ffffff"
+
+def backdrop(style) -> str:
+    """The colour a key paints behind itself: the page colour, so it reads as a gap in the tree
+    rather than as a box someone added (#137). A transparent page has no colour to match, and there
+    the key keeps a white one, since a branch running under the letters makes both unreadable."""
+    return style.background or "#ffffff"
 
 
-def _clear_behind(canvas, x, y, w, h, pad: float = 6.0) -> None:
+def _clear_behind(canvas, style, x, y, w, h, pad: float = 6.0) -> None:
     canvas.raw_rect(x - pad, y - pad, w + 2 * pad, h + 2 * pad,
-                    fill=_KEY_BACKDROP, stroke="none", stroke_width=0.0)
+                    fill=backdrop(style), stroke="none", stroke_width=0.0)
 
 
 #: The corners a pinned layer may sit in — the four ``branch_events`` has always taken.
@@ -113,12 +115,16 @@ def _warn_covered(canvas, tree, layout, who: str, corner: str, box, *, advice: s
     return hidden
 
 
-def _outside_box(canvas, style, loc: str, box_w: float, box_h: float, who: str) -> tuple:
+def _outside_box(canvas, style, loc: str, box_w: float, box_h: float, who: str,
+                 dy: float = 0.0) -> tuple:
     """The top-left pixel of a block placed outside the panel, past whatever the layers before it
     have written into that margin.
 
     The block claims the room it takes, so a note and a key both placed below stack instead of
-    landing on each other, in the order the layers were added.
+    landing on each other, in the order the layers were added. The blocks placed right make one
+    column: the first is centred beside the plotting area, and each later one goes under the one
+    before, on the same left edge (#131). ``dy`` is the block's own nudge down, which the next
+    block in the column clears.
 
     It warns rather than silently running off the page: the canvas size is fixed before any layer
     runs, so a margin too thin to hold the key cannot be widened from here — only the caller can,
@@ -129,17 +135,26 @@ def _outside_box(canvas, style, loc: str, box_w: float, box_h: float, who: str) 
         panel_edge = w - style.margin_at("right")
         # never inside the panel: a layer may claim a box that sits well within it — a centred tip
         # name on a turned tree does — and a block placed *outside* starts at the panel edge
-        x = max(canvas.claimed("right", panel_edge), panel_edge) + gap
-        # centred on the plotting area, which is how a key beside a figure reads
-        top, bottom = style.margin_at("top"), h - style.margin_at("bottom")
-        y = (top + bottom) / 2 - box_h / 2
+        column = canvas.__dict__.get("_right_column")
+        if column is None:
+            x = max(canvas.claimed("right", panel_edge), panel_edge) + gap
+            # centred on the plotting area, which is how a key beside a figure reads
+            top, bottom = style.margin_at("top"), h - style.margin_at("bottom")
+            y = (top + bottom) / 2 - box_h / 2
+        else:
+            x, y = column[0], column[1] + gap
+        canvas.__dict__["_right_column"] = (x, y + dy + box_h)
+        if y + dy + box_h > h:
+            warnings.warn(f"{who}: the blocks placed with loc='right' run off the bottom of the "
+                          f"page. Put this one below with loc='below', or make the page taller.",
+                          stacklevel=3)
         if x + box_w > w:
             need = math.ceil(x + box_w - panel_edge)
             warnings.warn(f"{who}: loc='right' needs about margin_right={need} to hold it; this "
                           f"figure has {round(style.margin_at('right'))}, so the block runs off the "
                           f"page. Widen the margin, drop margin_right to let it be measured, or "
                           f"put the block below.", stacklevel=3)
-        canvas.claim("right", x + box_w)      # so a second block beside the figure clears this one
+        canvas.claim("right", x + box_w)      # so the page holds the widest block of the column
         return x, y
     panel_bottom = h - style.margin_at("bottom")
     y = max(canvas.claimed("bottom", panel_bottom), panel_bottom) + gap
@@ -227,7 +242,7 @@ def colorbar(title: str = "", *, loc: str = "top-left", width: float = 130.0, he
         _warn_covered(canvas, tree, layout, "colorbar", loc,
                       (x - pad, top - pad, wide + 2 * pad, (bottom - top) + 2 * pad),
                       advice=f"Move it to {other}.")
-        _clear_behind(canvas, x, top, wide, bottom - top)
+        _clear_behind(canvas, style, x, top, wide, bottom - top)
         if title:
             canvas.raw_text(x, title_y, title, anchor="start", weight="bold", size=fs)
         canvas.gradient_bar(scale["cmap"], x, y, width, height)
@@ -262,8 +277,15 @@ def legend(title: str = "", *, loc: str = "top-left", swatch: float | None = Non
     most recent categorical scale, even if a continuous layer has been added since, or ``entries``
     (``{label: colour}``) to draw an explicit list. ``dy`` shifts the list down, so it can sit below
     a ``colorbar`` in the same corner. No-op
-    without a source of entries."""
+    without a source of entries.
+
+    ``inset`` places the key in a corner at that distance from the page edges, in place of the
+    margins. A key outside the panel has no corner, so there it warns and is ignored."""
     _corner(loc, "legend")
+    if inset is not None and loc in _OUTSIDE:
+        warnings.warn(f"legend: inset places a key in a corner, so loc={loc!r} ignores it. "
+                      f"Keys placed right of the panel stack in one column on their own.",
+                      stacklevel=2)
 
     def layer(canvas, tree, layout, style):
         palette = entries
@@ -298,7 +320,7 @@ def legend(title: str = "", *, loc: str = "top-left", swatch: float | None = Non
 
         if loc in _OUTSIDE:
             # outside the panel there is nothing to cover, so there is nothing to measure either
-            x, y = _outside_box(canvas, style, loc, box_w, tall, "legend")
+            x, y = _outside_box(canvas, style, loc, box_w, tall, "legend", dy)
             y += fs + dy
         else:
             ink = _branch_points(canvas, tree, layout)
@@ -316,7 +338,7 @@ def legend(title: str = "", *, loc: str = "top-left", swatch: float | None = Non
                                   "loc='right' or loc='below'"
                                   f"{' (every corner covers something)' if loc == 'auto' else ''}."))
             x, y = place(corner)
-            _clear_behind(canvas, x, y - fs, box_w, tall)
+            _clear_behind(canvas, style, x, y - fs, box_w, tall)
         if title:
             canvas.raw_text(x, y, title, anchor="start", weight="bold", size=fs)
             y += fs * 1.7
@@ -382,7 +404,7 @@ def note(text: str, *, loc: str = "top-left", size: float | None = None,
         w, h = canvas.size
         fs = size if size is not None else style.font_size
         if loc in _OUTSIDE:
-            x, y = _outside_box(canvas, style, loc, _text_width(text, fs), fs, "note")
+            x, y = _outside_box(canvas, style, loc, _text_width(text, fs), fs, "note", dy)
             canvas.raw_text(x, y + fs * 0.5 + dy, text, anchor="start", size=fs,
                             color=color or style.label_color, weight=weight)
             return

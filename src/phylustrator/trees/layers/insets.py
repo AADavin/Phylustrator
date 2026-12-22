@@ -13,6 +13,7 @@ import warnings
 
 from ...render import text_width
 from ..skeleton import draw_branches
+from .guides import backdrop
 
 _CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
 
@@ -107,7 +108,7 @@ def inset(tips=(), *, color: str = "#1A9E8F", label: str | None = None, size: fl
         corner, side = found
         x0, y0, _, _ = box(corner, side)
 
-        canvas.raw_rect(x0, y0, side, side, fill="#ffffff", stroke=frame or "none",
+        canvas.raw_rect(x0, y0, side, side, fill=backdrop(style), stroke=frame or "none",
                         stroke_width=frame_width if frame else 0.0)
         pad = 0.06 * side
         top = y0 + pad
