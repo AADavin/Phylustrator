@@ -117,7 +117,8 @@ def test_a_ring_that_already_fits_leaves_the_page_alone(monkeypatch):
     style = Style(width=600, height=600)
     bare = plot(tree, layout="radial", style=style).geometry()
     ringed = _ring(tree, style=style, width=4, gap=2).geometry()
-    assert [(p.x, p.y) for p in ringed.tips] == pytest.approx([(p.x, p.y) for p in bare.tips])
+    assert [v for p in ringed.tips for v in (p.x, p.y)] == pytest.approx(
+        [v for p in bare.tips for v in (p.x, p.y)])
 
 
 def test_a_title_goes_above_the_ring_s_band_names():
