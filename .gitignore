@@ -26,6 +26,8 @@ dist/
 *.zip
 patches/
 data/
+!gallery/data/
+!web/data/
 legacy/
 dev_archive/
 ale_results/

@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Phylustrator — Examples gallery</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+:root{--bg:#f4f8f7;--surface:#fff;--ink:#16211f;--muted:#57655f;--faint:#7c8a85;--line:#e2ebe8;
+ --accent:#0d7d74;--accent-ink:#0a625b;--mat:#fff;--code-bg:#eef4f2;--code-ink:#1d2a27;--shadow:0 1px 2px rgba(18,40,36,.05),0 10px 28px -14px rgba(18,40,36,.16);--radius:13px}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1513;--surface:#141e1b;--ink:#e9f0ee;--muted:#8ea09b;--faint:#748681;
+ --line:#243330;--accent:#45bcae;--accent-ink:#63cec2;--mat:#f8fbfa;--code-bg:#0b120f;--code-ink:#cfe0db;--shadow:0 1px 2px rgba(0,0,0,.45),0 12px 32px -16px rgba(0,0,0,.7)}}
+:root[data-theme="light"]{--bg:#f4f8f7;--surface:#fff;--ink:#16211f;--muted:#57655f;--faint:#7c8a85;--line:#e2ebe8;
+ --accent:#0d7d74;--accent-ink:#0a625b;--mat:#fff;--code-bg:#eef4f2;--code-ink:#1d2a27;--shadow:0 1px 2px rgba(18,40,36,.05),0 10px 28px -14px rgba(18,40,36,.16)}
+:root[data-theme="dark"]{--bg:#0d1513;--surface:#141e1b;--ink:#e9f0ee;--muted:#8ea09b;--faint:#748681;--line:#243330;
+ --accent:#45bcae;--accent-ink:#63cec2;--mat:#f8fbfa;--code-bg:#0b120f;--code-ink:#cfe0db;--shadow:0 1px 2px rgba(0,0,0,.45),0 12px 32px -16px rgba(0,0,0,.7)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
+.wrap{max-width:1160px;margin:0 auto;padding:36px 24px 88px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:34px}
+.eyebrow{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-ink);display:flex;align-items:center;gap:9px}
+.eyebrow::before{content:"";width:22px;height:2px;background:var(--accent);border-radius:2px}
+.toggle{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:600 12px/1 system-ui;padding:9px 13px;border-radius:9px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.toggle:hover{color:var(--ink);border-color:var(--accent)}
+.toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.masthead h1{font-size:clamp(2rem,4.4vw,2.7rem);line-height:1.06;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance;font-weight:700}
+.masthead .lede{margin:0;max-width:60ch;color:var(--muted);font-size:1.05rem}
+.masthead .lede b{color:var(--ink);font-weight:600}
+.masthead .gallery-note{margin-top:14px}
+.masthead .gallery-install{display:inline-block;margin:10px 0 0;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);font-family:var(--mono,ui-monospace,monospace);font-size:.92rem;color:var(--code-ink)}
+.note{margin:18px 0 0;display:inline-flex;gap:9px;align-items:center;font-size:.82rem;color:var(--faint);border:1px dashed var(--line);border-radius:8px;padding:7px 12px}
+.note b{color:var(--accent-ink);font-weight:600}
+.level{margin-top:52px}
+.group-band{margin:44px 0 6px;padding-top:18px;border-top:2px solid var(--line);font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--faint);letter-spacing:.22em;text-transform:uppercase}
+.group-band:first-of-type{margin-top:10px;border-top:none;padding-top:0}
+summary.level-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line);cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent;transition:border-color .18s}
+summary.level-head::-webkit-details-marker{display:none}
+summary.level-head::marker{content:""}
+summary.level-head:hover{border-color:var(--accent)}
+summary.level-head:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
+.level-head h2{margin:0;font-size:1.4rem;letter-spacing:-.01em;font-weight:650}
+.level-head .count{font:600 12px/1 ui-monospace,monospace;color:var(--faint);padding:4px 9px;border:1px solid var(--line);border-radius:20px}
+.level-head .blurb{margin:0;color:var(--muted);font-size:.95rem;flex:1;min-width:200px}
+summary.level-head::after{content:"";flex:none;align-self:center;width:9px;height:9px;margin-left:4px;border-right:2px solid var(--faint);border-bottom:2px solid var(--faint);transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
+.level[open]>summary.level-head::after{transform:rotate(-135deg) translate(-2px,-2px)}
+.level>.grid{margin-top:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(315px,1fr));gap:22px}
+.card{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s;display:flex;flex-direction:column}
+.card:hover,.card:focus-visible{transform:translateY(-3px);box-shadow:var(--shadow);border-color:var(--accent);outline:none}
+.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.thumb{background:var(--mat);aspect-ratio:16/11;display:flex;align-items:center;justify-content:center;overflow:hidden;border-bottom:1px solid var(--line)}
+.thumb img{width:100%;height:100%;object-fit:contain;display:block}
+figcaption{padding:16px 17px 17px;display:flex;flex-direction:column;gap:6px}
+figcaption h3{margin:0;font-size:1.03rem;font-weight:640;letter-spacing:-.01em}
+figcaption p{margin:0;color:var(--muted);font-size:.88rem;line-height:1.5}
+.num{color:var(--accent);font:600 .78rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em;vertical-align:.08em}
+.num::after{content:'·';margin:0 .5em;color:var(--faint);font-weight:400}
+.version{font:500 .5em/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--faint);vertical-align:.5em;letter-spacing:.02em}
+.tag{margin-top:4px;font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;color:var(--accent-ink)}
+footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--line);color:var(--faint);font-size:.85rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+footer code{font:600 .82rem ui-monospace,monospace;color:var(--muted)}
+.detail{position:fixed;inset:0;background:rgba(8,16,14,.86);backdrop-filter:blur(3px);display:none;align-items:flex-start;justify-content:center;padding:4vmin;z-index:50;overflow:auto}
+.detail.open{display:flex}
+.sheet{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);max-width:1000px;width:100%;box-shadow:0 24px 70px -20px rgba(0,0,0,.7);overflow:hidden;margin:auto}
+.det-close{position:absolute;top:12px;right:12px;z-index:2;appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--muted);width:34px;height:34px;border-radius:9px;cursor:pointer;font-size:15px;line-height:1;transition:.15s}
+.det-close:hover{color:var(--ink);border-color:var(--accent)}
+.det-fig{background:var(--mat);display:flex;align-items:center;justify-content:center;padding:22px;border-bottom:1px solid var(--line)}
+.det-fig img{max-width:100%;max-height:58vh;object-fit:contain;display:block;cursor:zoom-in}
+.det-fig{position:relative}
+.det-zoomhint{position:absolute;bottom:10px;right:12px;font:600 10px/1 ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 8px;pointer-events:none;opacity:.85}
+.det-meta{padding:20px 26px 4px}
+.det-meta .tag{margin:0}
+.det-meta h2{margin:.4rem 0 .5rem;font-size:1.4rem;letter-spacing:-.01em;font-weight:650}
+.det-meta p{margin:0;color:var(--muted);font-size:.96rem;line-height:1.55;max-width:72ch}
+.det-codewrap{padding:16px 26px 26px}
+.det-codehead{display:flex;justify-content:space-between;align-items:center;font:600 11px/1 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-bottom:9px}
+.det-codehead button{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:600 11px/1 ui-monospace,monospace;padding:6px 11px;border-radius:7px;cursor:pointer;text-transform:none;letter-spacing:0;transition:.15s}
+.det-codehead button:hover{color:var(--ink);border-color:var(--accent)}
+.det-code{margin:0;background:#0f1714;border:1px solid #20302c;border-radius:10px;padding:16px 18px;overflow-x:auto;font:12.5px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:#cdd9d4;white-space:pre;tab-size:4}
+.hl-sec{color:#59d3c3;font-weight:700}
+.hl-c{color:#6c8079;font-style:italic}
+.hl-s{color:#93d2a1}
+.hl-n{color:#e3ab60}
+.hl-k{color:#6cb7d7}
+.lightbox{position:fixed;inset:0;background:rgba(6,12,10,.95);display:none;z-index:80;overflow:auto;cursor:zoom-out}
+.lightbox.open{display:block}
+.lightbox img{display:block;margin:auto;max-width:100%;max-height:100vh;object-fit:contain}
+.lightbox.actual{cursor:grab}
+.lightbox.actual img{max-width:none;max-height:none;margin:24px auto;cursor:zoom-out}
+.lb-close{position:fixed;top:14px;right:16px;z-index:81;appearance:none;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;width:38px;height:38px;border-radius:9px;cursor:pointer;font-size:16px;line-height:1}
+.lb-close:hover{background:rgba(0,0,0,.6)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+a{color:var(--accent)}
+.det-data{margin-top:10px!important;font-size:.88rem!important}
+.det-data a{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;margin-right:10px}
+</style>
+<div class="wrap">
+  <div class="top">
+    <div class="eyebrow"><a href="./">Phylustrator</a> · examples</div>
+    <button class="toggle" id="toggle" aria-label="Toggle colour theme">◑ <span>Dark</span></button>
+  </div>
+  <header class="masthead">
+    <h1>Examples gallery <span class="version">Phylustrator 0.23.0</span></h1>
+    <p class="lede gallery-note">Open any figure to see the Python code and download the data file. Each example reads a small data file and saves one figure.</p>
+    <pre class="gallery-install">pip install phylustrator cairosvg</pre>
+  </header>
+  <details class="level" id="trees" open>
+    <summary class="level-head"><h2>Trees</h2><span class="count">4</span><span class="blurb">Draw the same tree from one file in four layouts: rectangular, radial, unrooted and diagonal. Each layer adds one element to the figure.</span></summary>
+    <div class="grid">
+      <figure class="card" tabindex="0" role="button" data-id="trait" aria-label="Open: Branch colour by trait value">
+        <div class="thumb"><img loading="lazy" src="figures/trait.png" alt="Branch colour by trait value"></div>
+        <figcaption><h3><span class="num">Tr1</span>Branch colour by trait value</h3><p>On this dated tree of 80 tips, each branch is coloured by a trait. The colour fades from the parent node&#x27;s value to the child node&#x27;s, and the axis shows millions of years before the present.</p><span class="tag">color_branches · colorbar · time_axis</span></figcaption>
+      </figure>
+      <figure class="card" tabindex="0" role="button" data-id="ring" aria-label="Open: Habitat ring on a radial tree">
+        <div class="thumb"><img loading="lazy" src="figures/ring.png" alt="Habitat ring on a radial tree"></div>
+        <figcaption><h3><span class="num">Tr2</span>Habitat ring on a radial tree</h3><p>A coloured ring outside the tips of the same tree in radial layout shows each tip&#x27;s habitat. Each habitat label appears once, beside the longest run of tips from that habitat.</p><span class="tag">ring</span></figcaption>
+      </figure>
+      <figure class="card" tabindex="0" role="button" data-id="clades" aria-label="Open: Groups on an unrooted gene tree">
+        <div class="thumb"><img loading="lazy" src="figures/clades.png" alt="Groups on an unrooted gene tree"></div>
+        <figcaption><h3><span class="num">Tr3</span>Groups on an unrooted gene tree</h3><p>A table assigns each of the 282 tips in this unrooted gene tree to a group. Each group has a shaded hull behind its branches and a label outside the tree.</p><span class="tag">clades · scale_bar</span></figcaption>
+      </figure>
+      <figure class="card" tabindex="0" role="button" data-id="diagonal" aria-label="Open: Diagonal tree of five apes">
+        <div class="thumb"><img loading="lazy" src="figures/diagonal.png" alt="Diagonal tree of five apes"></div>
+        <figcaption><h3><span class="num">Tr4</span>Diagonal tree of five apes</h3><p>Straight, sloping branches extend downwards from the root at the top of this tree of five apes. The tikz style uses the serif type and fine black lines typical of LaTeX figures.</p><span class="tag">tip_labels</span></figcaption>
+      </figure>
+    </div>
+  </details>
+  <details class="level" id="marks" open>
+    <summary class="level-head"><h2>Marking a tree</h2><span class="count">4</span><span class="blurb">Shade a clade, show a node's age interval or add data beside the tips. Annotate a gene tree with group names, support values and arrows.</span></summary>
+    <div class="grid">
+      <figure class="card" tabindex="0" role="button" data-id="highlight" aria-label="Open: Clade shading and a time marker">
+        <div class="thumb"><img loading="lazy" src="figures/highlight.png" alt="Clade shading and a time marker"></div>
+        <figcaption><h3><span class="num">Mk1</span>Clade shading and a time marker</h3><p>The key identifies the two clades by the colour of the shading behind their branches. A dashed line marks 40 million years ago.</p><span class="tag">highlight_clade · time_marker · legend · time_axis</span></figcaption>
+      </figure>
+      <figure class="card" tabindex="0" role="button" data-id="intervals" aria-label="Open: Uncertainty in node ages">
+        <div class="thumb"><img loading="lazy" src="figures/intervals.png" alt="Uncertainty in node ages"></div>
+        <figcaption><h3><span class="num">Mk2</span>Uncertainty in node ages</h3><p>A bar at each node of the dated tree shows the age interval that the dating program reports for that node.</p><span class="tag">node_intervals · time_axis</span></figcaption>
+      </figure>
+      <figure class="card" tabindex="0" role="button" data-id="tips" aria-label="Open: Habitat and genome size by tip">
+        <div class="thumb"><img loading="lazy" src="figures/tips.png" alt="Habitat and genome size by tip"></div>
+        <figcaption><h3><span class="num">Mk3</span>Habitat and genome size by tip</h3><p>A coloured square beside each tip indicates its habitat. Bars show genome size in megabases on a common axis beyond the tips.</p><span class="tag">tip_track · tip_bars · legend</span></figcaption>
+      </figure>
+      <figure class="card" tabindex="0" role="button" data-id="gene_tree" aria-label="Open: Annotated gene tree">
+        <div class="thumb"><img loading="lazy" src="figures/gene_tree.png" alt="Annotated gene tree"></div>
+        <figcaption><h3><span class="num">Mk4</span>Annotated gene tree</h3><p>The gene tree shows tip groups, marked tips, support values on deep branches and arrows with event counts. A small inset in one corner shows the whole tree.</p><span class="tag">clades · node_dots · support · arrows · inset · scale_bar</span></figcaption>
+      </figure>
+    </div>
+  </details>
+  <details class="level" id="panels" open>
+    <summary class="level-head"><h2>Panels and pages</h2><span class="count">4</span><span class="blurb">Plot a panel below a tree on the same time axis or place a matrix beside the tips. Arrange several figures on one page.</span></summary>
+    <div class="grid">
+      <figure class="card" tabindex="0" role="button" data-id="below" aria-label="Open: Rate estimates below the tree">
+        <div class="thumb"><img loading="lazy" src="figures/below.png" alt="Rate estimates below the tree"></div>
+        <figcaption><h3><span class="num">Pa1</span>Rate estimates below the tree</h3><p>The panel below the tree uses the same time axis as the tree. Each point shows the estimated rate directly below the corresponding node.</p><span class="tag">below · node_points</span></figcaption>
+      </figure>
+      <figure class="card" tabindex="0" role="button" data-id="page" aria-label="Open: Two tree layouts on one page">
+        <div class="thumb"><img loading="lazy" src="figures/page.png" alt="Two tree layouts on one page"></div>
+        <figcaption><h3><span class="num">Pa2</span>Two tree layouts on one page</h3><p>Two lettered panels show the same tree side by side under a centred title. The page spans one journal column, 482 points wide.</p><span class="tag">tip_labels · page</span></figcaption>
+      </figure>
+      <figure class="card" tabindex="0" role="button" data-id="heatmap" aria-label="Open: Gene copy numbers beside the tree">
+        <div class="thumb"><img loading="lazy" src="figures/heatmap.png" alt="Gene copy numbers beside the tree"></div>
+        <figcaption><h3><span class="num">Pa3</span>Gene copy numbers beside the tree</h3><p>The heatmap shows copy numbers for 12 gene families in 16 genomes. Each row aligns with its corresponding tip in the tree.</p><span class="tag">beside · tip_labels · heatmap</span></figcaption>
+      </figure>
+      <figure class="card" tabindex="0" role="button" data-id="alignment" aria-label="Open: DNA alignment beside the tree">
+        <div class="thumb"><img loading="lazy" src="figures/alignment.png" alt="DNA alignment beside the tree"></div>
+        <figcaption><h3><span class="num">Pa4</span>DNA alignment beside the tree</h3><p>Each row of the DNA alignment lines up with one of the 16 tips in the tree.</p><span class="tag">beside · tip_labels · alignment</span></figcaption>
+      </figure>
+    </div>
+  </details>
+  <details class="level" id="genomes" open>
+    <summary class="level-head"><h2>Genomes</h2><span class="count">2</span><span class="blurb">Read gene positions from a GFF file and draw a circular or linear chromosome map. Compare several genomes to show synteny.</span></summary>
+    <div class="grid">
+      <figure class="card" tabindex="0" role="button" data-id="circular" aria-label="Open: Circular map of a bacterial genome">
+        <div class="thumb"><img loading="lazy" src="figures/circular.png" alt="Circular map of a bacterial genome"></div>
+        <figcaption><h3><span class="num">Ge1</span>Circular map of a bacterial genome</h3><p>The circular map shows each gene at its nucleotide position in one bacterial genome, using coordinates from a GFF file. Gene colour indicates the strand.</p><span class="tag">genes · position_axis</span></figcaption>
+      </figure>
+      <figure class="card" tabindex="0" role="button" data-id="synteny" aria-label="Open: Synteny across three genomes">
+        <div class="thumb"><img loading="lazy" src="figures/synteny.png" alt="Synteny across three genomes"></div>
+        <figcaption><h3><span class="num">Ge2</span>Synteny across three genomes</h3><p>Each of the three rows shows one genome, with ribbons linking genes of the same family in adjacent rows. Crossed ribbons indicate inversions.</p><span class="tag">stack · synteny · genes</span></figcaption>
+      </figure>
+    </div>
+  </details>
+  <footer>
+    <span><a href="./">Phylustrator</a> · <a href="https://github.com/AADavin/Phylustrator">GitHub</a> · <a href="https://pypi.org/project/phylustrator/">PyPI</a></span>
+  </footer>
+</div>
+<div class="detail" id="detail" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="det-title">
+    <button class="det-close" id="det-close" aria-label="Close">✕</button>
+    <div class="det-fig"><img id="det-img" alt=""><span class="det-zoomhint">click to zoom</span></div>
+    <div class="det-meta">
+      <span class="tag" id="det-tag"></span>
+      <h2 id="det-title"></h2>
+      <p id="det-cap"></p>
+      <p class="det-data" id="det-data"></p>
+    </div>
+    <div class="det-codewrap">
+      <div class="det-codehead"><span id="det-file">example code</span><button id="det-copy">copy</button></div>
+      <pre class="det-code"><code id="det-code"></code></pre>
+    </div>
+  </div>
+</div>
+<div class="lightbox" id="lightbox" aria-hidden="true">
+  <button class="lb-close" id="lb-close" aria-label="Close zoom">✕</button>
+  <img id="lb-img" alt="">
+</div>
+<script>window.EX = {"trait": {"num": "Tr1", "title": "Branch colour by trait value", "caption": "On this dated tree of 80 tips, each branch is coloured by a trait. The colour fades from the parent node's value to the child node's, and the axis shows millions of years before the present.", "tag": "color_branches \u00b7 colorbar \u00b7 time_axis", "code": "import csv\n\nimport phylustrator as ph\n\ntree = ph.trees.read(\"tree.nwk\")\ntrait = {node: float(value) for node, value in csv.reader(open(\"trait.tsv\"), delimiter=\"\\t\")}\n\nfig = (ph.trees.plot(tree, style=ph.Style(headroom=50))\n       + ph.trees.color_branches(trait)\n       + ph.trees.colorbar(\"trait\")\n       + ph.trees.time_axis(\"million years ago\", before_present=True))\nfig.save(\"trait.png\")\n", "data": ["trait.tsv", "tree.nwk"], "file": "1_trees/1_trait.py"}, "ring": {"num": "Tr2", "title": "Habitat ring on a radial tree", "caption": "A coloured ring outside the tips of the same tree in radial layout shows each tip's habitat. Each habitat label appears once, beside the longest run of tips from that habitat.", "tag": "ring", "code": "import csv\n\nimport phylustrator as ph\n\ntree = ph.trees.read(\"tree.nwk\")\nhabitat = dict(csv.reader(open(\"habitat.tsv\"), delimiter=\"\\t\"))\ncolors = {\"Marine\": \"#4C78A8\", \"Freshwater\": \"#72B7B2\", \"Soil\": \"#B07AA1\", \"Host\": \"#E45756\"}\n\nfig = (ph.trees.plot(tree, layout=\"radial\", style=ph.Style(width=700, height=700))\n       + ph.trees.ring(habitat, palette=colors, labels=True, label_once=True))\nfig.save(\"ring.png\")\n", "data": ["habitat.tsv", "tree.nwk"], "file": "1_trees/2_ring.py"}, "clades": {"num": "Tr3", "title": "Groups on an unrooted gene tree", "caption": "A table assigns each of the 282 tips in this unrooted gene tree to a group. Each group has a shaded hull behind its branches and a label outside the tree.", "tag": "clades \u00b7 scale_bar", "code": "import phylustrator as ph\n\ntree = ph.trees.read(\"family.nwk\")\n\nfig = (ph.trees.plot(tree, layout=\"unrooted\", daylight=\"backbone\",\n                     style=ph.Style(width=760, height=760, branch_width=0.7))\n       + ph.trees.clades(\"groups.tsv\", columns=(\"tip\", \"group\"))\n       + ph.trees.scale_bar())\nfig.save(\"clades.png\")\n", "data": ["family.nwk", "groups.tsv"], "file": "1_trees/3_clades.py"}, "diagonal": {"num": "Tr4", "title": "Diagonal tree of five apes", "caption": "Straight, sloping branches extend downwards from the root at the top of this tree of five apes. The tikz style uses the serif type and fine black lines typical of LaTeX figures.", "tag": "tip_labels", "code": "import phylustrator as ph\n\ntree = ph.trees.read(\"apes.nwk\")\n\nfig = (ph.trees.plot(tree, layout=\"diagonal\", orientation=\"down\",\n                     style=ph.styles.tikz(width=420, height=280))\n       + ph.trees.tip_labels())\nfig.save(\"diagonal.png\")\n", "data": ["apes.nwk"], "file": "1_trees/4_diagonal.py"}, "highlight": {"num": "Mk1", "title": "Clade shading and a time marker", "caption": "The key identifies the two clades by the colour of the shading behind their branches. A dashed line marks 40 million years ago.", "tag": "highlight_clade \u00b7 time_marker \u00b7 legend \u00b7 time_axis", "code": "import phylustrator as ph\n\ntree = ph.trees.read(\"tree.nwk\")\n\nfig = (ph.trees.plot(tree)\n       + ph.trees.highlight_clade(\"n32\", color=\"#F58518\")\n       + ph.trees.highlight_clade(\"n66\", color=\"#4C78A8\")\n       + ph.trees.time_marker(60, label=\"40 Ma\")         # 60 from the root of a 100 Ma tree\n       + ph.trees.legend(entries={\"Clade A\": \"#F58518\", \"Clade B\": \"#4C78A8\"}, loc=\"auto\")\n       + ph.trees.time_axis(\"million years ago\", before_present=True))\nfig.save(\"highlight.png\")\n", "data": ["tree.nwk"], "file": "2_marks/1_highlight.py"}, "intervals": {"num": "Mk2", "title": "Uncertainty in node ages", "caption": "A bar at each node of the dated tree shows the age interval that the dating program reports for that node.", "tag": "node_intervals \u00b7 time_axis", "code": "import csv\n\nimport phylustrator as ph\n\ntree = ph.trees.read(\"tree.nwk\")\nspans = {node: (float(low), float(high))\n         for node, low, high in csv.reader(open(\"ages.tsv\"), delimiter=\"\\t\")}\n\nfig = (ph.trees.plot(tree, style=ph.Style(branch_width=1.2, margin_left=170))\n       + ph.trees.node_intervals(spans, before_present=True)\n       + ph.trees.time_axis(\"million years ago\", before_present=True))\nfig.save(\"intervals.png\")\n", "data": ["ages.tsv", "tree.nwk"], "file": "2_marks/2_intervals.py"}, "tips": {"num": "Mk3", "title": "Habitat and genome size by tip", "caption": "A coloured square beside each tip indicates its habitat. Bars show genome size in megabases on a common axis beyond the tips.", "tag": "tip_track \u00b7 tip_bars \u00b7 legend", "code": "import csv\n\nimport phylustrator as ph\n\ntree = ph.trees.read(\"tree.nwk\")\nhabitat = dict(csv.reader(open(\"habitat.tsv\"), delimiter=\"\\t\"))\nsize = {tip: float(mb) for tip, mb in csv.reader(open(\"genome_size.tsv\"), delimiter=\"\\t\")}\ncolors = {\"Marine\": \"#4C78A8\", \"Freshwater\": \"#72B7B2\", \"Soil\": \"#B07AA1\", \"Host\": \"#E45756\"}\n\nfig = (ph.trees.plot(tree, style=ph.Style(height=700))\n       + ph.trees.tip_track(habitat, palette=colors, size=7)\n       + ph.trees.tip_bars(size, width=160, ticks=(0, 5, 10, 15), label=\"Genome size (Mb)\")\n       + ph.trees.legend(entries=colors, loc=\"below\"))\nfig.save(\"tips.png\")\n", "data": ["genome_size.tsv", "habitat.tsv", "tree.nwk"], "file": "2_marks/3_tips.py"}, "gene_tree": {"num": "Mk4", "title": "Annotated gene tree", "caption": "The gene tree shows tip groups, marked tips, support values on deep branches and arrows with event counts. A small inset in one corner shows the whole tree.", "tag": "clades \u00b7 node_dots \u00b7 support \u00b7 arrows \u00b7 inset \u00b7 scale_bar", "code": "import csv\nimport random\n\nimport phylustrator as ph\n\ntree = ph.trees.read(\"family.nwk\")\ntips = [row[0] for row in csv.reader(open(\"groups.tsv\"), delimiter=\"\\t\")][1:]\nrng = random.Random(1)\nmarked, references = rng.sample(tips, 20), rng.sample(tips, 40)\n\nfig = (ph.trees.plot(tree, layout=\"unrooted\", daylight=\"backbone\",\n                     style=ph.Style(width=820, height=820, branch_width=0.7))\n       + ph.trees.clades(\"groups.tsv\", columns=(\"tip\", \"group\"))\n       + ph.trees.node_dots(marked, size=5, color=\"#E5533D\", stroke=\"#333333\", stroke_width=0.6)\n       + ph.trees.support(95)\n       + ph.trees.arrows({\"Gamma\": 12, (\"g012\", \"g040\"): 3})\n       + ph.trees.inset(references, label=\"References\")\n       + ph.trees.scale_bar())\nfig.save(\"gene_tree.png\")\n", "data": ["family.nwk", "groups.tsv"], "file": "2_marks/4_gene_tree.py"}, "below": {"num": "Pa1", "title": "Rate estimates below the tree", "caption": "The panel below the tree uses the same time axis as the tree. Each point shows the estimated rate directly below the corresponding node.", "tag": "below \u00b7 node_points", "code": "import csv\n\nimport phylustrator as ph\n\ntree = ph.trees.read(\"tree.nwk\")\nrate = {node: float(r) for node, r in csv.reader(open(\"rate.tsv\"), delimiter=\"\\t\")}\n\nfig = ph.below(ph.trees.plot(tree),\n               ph.trees.node_points(rate, label=\"rate\"))\nfig.save(\"below.png\")\n", "data": ["rate.tsv", "tree.nwk"], "file": "3_panels/1_below.py"}, "page": {"num": "Pa2", "title": "Two tree layouts on one page", "caption": "Two lettered panels show the same tree side by side under a centred title. The page spans one journal column, 482 points wide.", "tag": "tip_labels \u00b7 page", "code": "import phylustrator as ph\n\ntree = ph.trees.read(\"apes.nwk\")\n\nleft = ph.trees.plot(tree) + ph.trees.tip_labels()\nright = ph.trees.plot(tree, layout=\"diagonal\") + ph.trees.tip_labels()\nfig = ph.page([[left, right]], width=482, units=\"pt\", title=\"One tree, two drawings\", letters=True)\nfig.save(\"page.png\")\n", "data": ["apes.nwk"], "file": "3_panels/2_page.py"}, "heatmap": {"num": "Pa3", "title": "Gene copy numbers beside the tree", "caption": "The heatmap shows copy numbers for 12 gene families in 16 genomes. Each row aligns with its corresponding tip in the tree.", "tag": "beside \u00b7 tip_labels \u00b7 heatmap", "code": "import csv\n\nimport phylustrator as ph\n\ntree = ph.trees.read(\"small.nwk\")\nheader, *rows = csv.reader(open(\"copies.tsv\"), delimiter=\"\\t\")\ncopies = ph.genomes.Matrix(rows=[r[0] for r in rows], cols=header[1:],\n                           values=[[int(v) for v in r[1:]] for r in rows])\n\nfig = ph.beside(ph.trees.plot(tree) + ph.trees.tip_labels(), ph.genomes.heatmap(copies),\n                width=900)\nfig.save(\"heatmap.png\")\n", "data": ["copies.tsv", "small.nwk"], "file": "3_panels/3_heatmap.py"}, "alignment": {"num": "Pa4", "title": "DNA alignment beside the tree", "caption": "Each row of the DNA alignment lines up with one of the 16 tips in the tree.", "tag": "beside \u00b7 tip_labels \u00b7 alignment", "code": "import phylustrator as ph\n\ntree = ph.trees.read(\"small.nwk\")\nlines = open(\"alignment.fasta\").read().split()\nseqs = dict(zip([name[1:] for name in lines[::2]], lines[1::2]))\naln = ph.genomes.Alignment(rows=list(seqs), seqs=seqs)\n\nfig = ph.beside(ph.trees.plot(tree) + ph.trees.tip_labels(), ph.genomes.alignment(aln),\n                width=1000, tree_fraction=0.3)\nfig.save(\"alignment.png\")\n", "data": ["alignment.fasta", "small.nwk"], "file": "3_panels/4_alignment.py"}, "circular": {"num": "Ge1", "title": "Circular map of a bacterial genome", "caption": "The circular map shows each gene at its nucleotide position in one bacterial genome, using coordinates from a GFF file. Gene colour indicates the strand.", "tag": "genes \u00b7 position_axis", "code": "import phylustrator as ph\n\ngenomes = ph.genomes.read_gff(\"genomes.gff\", name_attr=\"family\")\n\nfig = (ph.genomes.plot(genomes[\"strain_A\"], layout=\"circular\", coordinates=\"nucleotide\",\n                       style=ph.Style(width=600, height=600, ring_gene_frac=0.12))\n       + ph.genomes.genes(by=\"strand\", palette={\"1\": \"#4C78A8\", \"-1\": \"#F58518\"})\n       + ph.genomes.position_axis())\nfig.save(\"circular.png\")\n", "data": ["genomes.gff"], "file": "4_genomes/1_circular.py"}, "synteny": {"num": "Ge2", "title": "Synteny across three genomes", "caption": "Each of the three rows shows one genome, with ribbons linking genes of the same family in adjacent rows. Crossed ribbons indicate inversions.", "tag": "stack \u00b7 synteny \u00b7 genes", "code": "import phylustrator as ph\n\ngenomes = ph.genomes.read_gff(\"genomes.gff\", name_attr=\"family\")\n\nfig = (ph.genomes.stack([genomes[name] for name in (\"strain_A\", \"strain_B\", \"strain_C\")],\n                         style=ph.Style(width=900, height=380))\n       + ph.genomes.synteny()\n       + ph.genomes.genes(by=\"family\"))\nfig.save(\"synteny.png\")\n", "data": ["genomes.gff"], "file": "4_genomes/2_synteny.py"}};</script><script>
+(function(){
+  var root=document.documentElement, KEY="phylustrator-gallery-theme";
+  var saved=localStorage.getItem(KEY); if(saved) root.setAttribute("data-theme",saved);
+  function cur(){return root.getAttribute("data-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");}
+  var btn=document.getElementById("toggle");
+  function label(){btn.querySelector("span").textContent=cur()==="dark"?"Light":"Dark";}
+  label();
+  btn.addEventListener("click",function(){var n=cur()==="dark"?"light":"dark";root.setAttribute("data-theme",n);localStorage.setItem(KEY,n);label();});
+  var EX=window.EX||{};
+  function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+  var HLRE=/(###[^\n]*)|(#[^\n]*)|("[^"]*"|'[^']*')|\b(\d+(?:\.\d+)?)\b|\b(import|from|as|for|in|if|else|elif|def|return|and|or|not|None|True|False|lambda|with|print)\b/g;
+  function hl(code){
+    var out="",last=0,m;
+    while((m=HLRE.exec(code))){
+      out+=esc(code.slice(last,m.index));
+      var cls=m[1]?"sec":m[2]?"c":m[3]?"s":m[4]?"n":"k";
+      out+='<span class="hl-'+cls+'">'+esc(m[0])+"</span>";
+      last=m.index+m[0].length;
+    }
+    return out+esc(code.slice(last));
+  }
+  var det=document.getElementById("detail"),
+      dImg=document.getElementById("det-img"), dTag=document.getElementById("det-tag"),
+      dTitle=document.getElementById("det-title"), dCap=document.getElementById("det-cap"),
+      dCode=document.getElementById("det-code"), dCopy=document.getElementById("det-copy"),
+      dData=document.getElementById("det-data"), dFile=document.getElementById("det-file");
+  function open(c){
+    var id=c.getAttribute("data-id"), meta=EX[id]||{}, img=c.querySelector("img");
+    dImg.src=img.src; dImg.alt=img.alt;
+    dTag.innerHTML=meta.tag||""; dTitle.textContent=(meta.num?meta.num+" · ":"")+(meta.title||img.alt);
+    dCap.innerHTML=meta.caption||""; dCode.innerHTML=hl(meta.code||"");
+    dData.innerHTML=(meta.data&&meta.data.length)?"Data: "+meta.data.map(function(f){return '<a href="data/'+f+'" download>'+f+"</a>";}).join(""):"";
+    dFile.textContent=meta.file||"example code";
+    dCopy.textContent="copy";
+    det.classList.add("open"); det.setAttribute("aria-hidden","false"); det.scrollTop=0;
+  }
+  function close(){det.classList.remove("open");det.setAttribute("aria-hidden","true");dImg.src="";}
+  document.querySelectorAll(".card").forEach(function(c){
+    c.addEventListener("click",function(){open(c);});
+    c.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();open(c);}});
+  });
+  document.getElementById("det-close").addEventListener("click",close);
+  det.addEventListener("click",function(e){if(e.target===det)close();});
+  dCopy.addEventListener("click",function(){
+    navigator.clipboard&&navigator.clipboard.writeText(dCode.textContent).then(function(){
+      dCopy.textContent="copied";setTimeout(function(){dCopy.textContent="copy";},1400);});
+  });
+
+  // --- click-to-zoom lightbox: fit-to-screen, click again for actual size (scrollable) ---
+  var lb=document.getElementById("lightbox"), lbImg=document.getElementById("lb-img");
+  function openLB(){lbImg.src=dImg.src;lbImg.alt=dImg.alt;lb.classList.remove("actual");
+    lb.classList.add("open");lb.setAttribute("aria-hidden","false");lb.scrollTop=0;}
+  function closeLB(){lb.classList.remove("open","actual");lb.setAttribute("aria-hidden","true");lbImg.src="";}
+  dImg.addEventListener("click",openLB);
+  lbImg.addEventListener("click",function(e){e.stopPropagation();  // toggle fit <-> actual size
+    lb.classList.toggle("actual");lb.scrollTop=0;lb.scrollLeft=0;});
+  lb.addEventListener("click",closeLB);   // click the backdrop closes
+  document.getElementById("lb-close").addEventListener("click",function(e){e.stopPropagation();closeLB();});
+  document.addEventListener("keydown",function(e){
+    if(e.key!=="Escape")return;
+    if(lb.classList.contains("open"))closeLB(); else close();   // zoom first, then the detail sheet
+  });
+
+  // --- deep links: gallery.html#genomes must unfold a section that starts closed ---
+  function openHash(){
+    var id=(location.hash||"").slice(1); if(!id)return;
+    var el=document.getElementById(id); if(!el)return;
+    var d=el.closest("details"); if(d)d.open=true;              // the section itself, or one above it
+    el.scrollIntoView();
+  }
+  openHash();
+  window.addEventListener("hashchange",openHash);
+})();
+</script>

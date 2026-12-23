@@ -4,6 +4,9 @@ A small, composable plotter for evolutionary figures. Two domains share one gram
 plots phylogenetic trees and **`ph.genomes`** plots genomes, synteny and alignments. Start a figure,
 add layers with `+`, and save it to SVG, PDF, or PNG.
 
+**[See the examples gallery](https://aadavin.github.io/Phylustrator/gallery.html)**: each figure
+with the code that drew it and the data file it read.
+
 ![A 100-tip tree with branches coloured by a Brownian-motion trait](https://raw.githubusercontent.com/AADavin/Phylustrator/main/docs/img/tree.png)
 
 ## Install

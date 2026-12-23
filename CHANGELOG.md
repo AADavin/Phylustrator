@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bottom of the page warns (#131).
 
 ### Added
+- A website, <https://aadavin.github.io/Phylustrator/>: a landing page and an examples gallery of
+  14 figures in four sections (trees, marking a tree, panels and pages, genomes). Each figure opens
+  with the script that drew it and the data file it read. The scripts are in `gallery/examples/`,
+  the synthetic data in `gallery/data/`, and `python gallery/build.py` rebuilds `web/`. A `Site`
+  workflow publishes `web/` from `main`, and `tests/test_gallery.py` runs every example with
+  warnings as errors.
 - `plot(cut={node name: length})` shortens only the named branches, each to its own length, with
   the same break mark and true length that `cut=` draws. Every other branch keeps its true length
   (#145).
