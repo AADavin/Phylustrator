@@ -199,14 +199,14 @@ _PAGE_CLOSE = """
 """
 
 _CSS = """<style>
-:root{--bg:#f4f8f7;--surface:#fff;--ink:#16211f;--muted:#57655f;--faint:#7c8a85;--line:#e2ebe8;
- --accent:#0d7d74;--accent-ink:#0a625b;--mat:#fff;--code-bg:#eef4f2;--code-ink:#1d2a27;--shadow:0 1px 2px rgba(18,40,36,.05),0 10px 28px -14px rgba(18,40,36,.16);--radius:13px}
-@media (prefers-color-scheme:dark){:root{--bg:#0d1513;--surface:#141e1b;--ink:#e9f0ee;--muted:#8ea09b;--faint:#748681;
- --line:#243330;--accent:#45bcae;--accent-ink:#63cec2;--mat:#f8fbfa;--code-bg:#0b120f;--code-ink:#cfe0db;--shadow:0 1px 2px rgba(0,0,0,.45),0 12px 32px -16px rgba(0,0,0,.7)}}
-:root[data-theme="light"]{--bg:#f4f8f7;--surface:#fff;--ink:#16211f;--muted:#57655f;--faint:#7c8a85;--line:#e2ebe8;
- --accent:#0d7d74;--accent-ink:#0a625b;--mat:#fff;--code-bg:#eef4f2;--code-ink:#1d2a27;--shadow:0 1px 2px rgba(18,40,36,.05),0 10px 28px -14px rgba(18,40,36,.16)}
-:root[data-theme="dark"]{--bg:#0d1513;--surface:#141e1b;--ink:#e9f0ee;--muted:#8ea09b;--faint:#748681;--line:#243330;
- --accent:#45bcae;--accent-ink:#63cec2;--mat:#f8fbfa;--code-bg:#0b120f;--code-ink:#cfe0db;--shadow:0 1px 2px rgba(0,0,0,.45),0 12px 32px -16px rgba(0,0,0,.7)}
+:root{--bg:#FBF8F2;--surface:#fff;--ink:#22201C;--muted:#6B6357;--faint:#8A8173;--line:#E6DDCD;
+ --accent:#B45309;--accent-ink:#8A3F06;--mat:#fff;--code-bg:#F4EEE3;--code-ink:#2A251E;--shadow:0 1px 2px rgba(40,30,15,.05),0 10px 28px -14px rgba(40,30,15,.16);--radius:13px}
+@media (prefers-color-scheme:dark){:root{--bg:#161412;--surface:#1E1B18;--ink:#EFEAE2;--muted:#A39A8B;--faint:#857C6E;
+ --line:#2F2A24;--accent:#F0A040;--accent-ink:#F6B865;--mat:#FBF8F2;--code-bg:#100E0C;--code-ink:#E6DCCB;--shadow:0 1px 2px rgba(0,0,0,.45),0 12px 32px -16px rgba(0,0,0,.7)}}
+:root[data-theme="light"]{--bg:#FBF8F2;--surface:#fff;--ink:#22201C;--muted:#6B6357;--faint:#8A8173;--line:#E6DDCD;
+ --accent:#B45309;--accent-ink:#8A3F06;--mat:#fff;--code-bg:#F4EEE3;--code-ink:#2A251E;--shadow:0 1px 2px rgba(40,30,15,.05),0 10px 28px -14px rgba(40,30,15,.16)}
+:root[data-theme="dark"]{--bg:#161412;--surface:#1E1B18;--ink:#EFEAE2;--muted:#A39A8B;--faint:#857C6E;--line:#2F2A24;
+ --accent:#F0A040;--accent-ink:#F6B865;--mat:#FBF8F2;--code-bg:#100E0C;--code-ink:#E6DCCB;--shadow:0 1px 2px rgba(0,0,0,.45),0 12px 32px -16px rgba(0,0,0,.7)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
 .wrap{max-width:1160px;margin:0 auto;padding:36px 24px 88px}
@@ -252,7 +252,7 @@ figcaption p{margin:0;color:var(--muted);font-size:.88rem;line-height:1.5}
 .tag{margin-top:4px;font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;color:var(--accent-ink)}
 footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--line);color:var(--faint);font-size:.85rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 footer code{font:600 .82rem ui-monospace,monospace;color:var(--muted)}
-.detail{position:fixed;inset:0;background:rgba(8,16,14,.86);backdrop-filter:blur(3px);display:none;align-items:flex-start;justify-content:center;padding:4vmin;z-index:50;overflow:auto}
+.detail{position:fixed;inset:0;background:rgba(16,13,9,.86);backdrop-filter:blur(3px);display:none;align-items:flex-start;justify-content:center;padding:4vmin;z-index:50;overflow:auto}
 .detail.open{display:flex}
 .sheet{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);max-width:1000px;width:100%;box-shadow:0 24px 70px -20px rgba(0,0,0,.7);overflow:hidden;margin:auto}
 .det-close{position:absolute;top:12px;right:12px;z-index:2;appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--muted);width:34px;height:34px;border-radius:9px;cursor:pointer;font-size:15px;line-height:1;transition:.15s}
@@ -269,13 +269,13 @@ footer code{font:600 .82rem ui-monospace,monospace;color:var(--muted)}
 .det-codehead{display:flex;justify-content:space-between;align-items:center;font:600 11px/1 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-bottom:9px}
 .det-codehead button{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:600 11px/1 ui-monospace,monospace;padding:6px 11px;border-radius:7px;cursor:pointer;text-transform:none;letter-spacing:0;transition:.15s}
 .det-codehead button:hover{color:var(--ink);border-color:var(--accent)}
-.det-code{margin:0;background:#0f1714;border:1px solid #20302c;border-radius:10px;padding:16px 18px;overflow-x:auto;font:12.5px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:#cdd9d4;white-space:pre;tab-size:4}
-.hl-sec{color:#59d3c3;font-weight:700}
-.hl-c{color:#6c8079;font-style:italic}
-.hl-s{color:#93d2a1}
-.hl-n{color:#e3ab60}
-.hl-k{color:#6cb7d7}
-.lightbox{position:fixed;inset:0;background:rgba(6,12,10,.95);display:none;z-index:80;overflow:auto;cursor:zoom-out}
+.det-code{margin:0;background:#1C1915;border:1px solid #2E2922;border-radius:10px;padding:16px 18px;overflow-x:auto;font:12.5px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:#E6DCCB;white-space:pre;tab-size:4}
+.hl-sec{color:#F0A040;font-weight:700}
+.hl-c{color:#8C8271;font-style:italic}
+.hl-s{color:#C8D08A}
+.hl-n{color:#E98A6A}
+.hl-k{color:#E9B872}
+.lightbox{position:fixed;inset:0;background:rgba(12,10,7,.95);display:none;z-index:80;overflow:auto;cursor:zoom-out}
 .lightbox.open{display:block}
 .lightbox img{display:block;margin:auto;max-width:100%;max-height:100vh;object-fit:contain}
 .lightbox.actual{cursor:grab}
@@ -290,7 +290,7 @@ a{color:var(--accent)}
 
 _JS = """<script>
 (function(){
-  var root=document.documentElement, KEY="phylustrator-gallery-theme";
+  var root=document.documentElement, KEY="phylustrator-theme";
   var saved=localStorage.getItem(KEY); if(saved) root.setAttribute("data-theme",saved);
   function cur(){return root.getAttribute("data-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");}
   var btn=document.getElementById("toggle");
