@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one moves along its branch, or is left out (#146).
 
 ### Fixed
+- `node_intervals` on a rectangular tree makes room in the page margin for a bar that runs past the root (for example an HPD older than the root age with `before_present=True`), instead of starting it left of the page.
 - A group's name from `clades` no longer lands on the chips of a `tip_track` ring added before
   it. `tip_track` now records each chip, as tip names are recorded, so names, keys and pointers
   placed later keep clear of them (#135).

@@ -65,6 +65,8 @@ def node_intervals(spans, *, color: str = "#6a9bd8", colors: dict | None = None,
             if flat:
                 y = layout.y(node)
                 canvas.line(sign * lo, y, sign * hi, y, paint, width, opacity=opacity, cap=cap)
+                x0, x1, py = canvas.px(sign * lo), canvas.px(sign * hi), canvas.py(y)
+                canvas.claim_box(x0, py - width / 2, x1, py + width / 2)
             else:
                 a = layout.angle[node]
                 r0, r1 = max(lo - stem_off, 0.0), max(hi - stem_off, 0.0)

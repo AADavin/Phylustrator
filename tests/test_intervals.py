@@ -96,3 +96,12 @@ def test_an_interval_may_be_given_as_ages():
         assert len(on_row) == 1, f"no bar on {name}'s row"
         x0, _, x1, _ = on_row[0]
         assert x0 <= node.x <= x1, f"{name} sits outside its own interval"
+
+
+def test_an_interval_older_than_the_root_gets_room_in_the_left_margin():
+    """A root interval running past the root's age used to start left of the page (x < 0)."""
+    tree = loads("((a:1,b:1)x:1,c:2)r;")
+    fig = plot(tree) + node_intervals({"r": (1.5, 3.0)}, before_present=True)
+    bars = _segments(fig.as_svg())
+    assert len(bars) == 1
+    assert min(bars[0][0], bars[0][2]) >= 0, "the bar must stay on the page"
