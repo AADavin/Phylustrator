@@ -121,7 +121,7 @@ _AXIS_DROP = 14.0
 
 def _axis_line(canvas, style) -> float:
     """The pixel y of the time axis's line, the top of everything the axis draws."""
-    return canvas.size[1] - style.margin_at("bottom") + _AXIS_DROP
+    return float(canvas.size[1] - style.margin_at("bottom") + _AXIS_DROP)
 
 
 def _axis_fits(layout) -> bool:
@@ -252,7 +252,7 @@ def colorbar(title: str = "", *, loc: str = "top-left", width: float = 130.0, he
             if "top" in where:
                 y, title_y = top + fs, top - 2
             else:
-                if getattr(canvas, "time_axis", False):
+                if canvas.time_axis:
                     # above the axis, with room for the end labels and the backdrop's padding
                     y = _axis_line(canvas, style) - height - fs * 1.35 - pad - 2
                 else:
@@ -671,7 +671,7 @@ def time_axis(label: str = "Time", *, ticks: int = 5, step: float | None = None,
                        label_size=ls, weight="bold" if is_bold else "normal")
 
     # tells the figure an axis is coming, for the layers that run before this one
-    layer.draws_axis = _axis_fits
+    layer.draws_axis = _axis_fits  # type: ignore[attr-defined]
     return layer
 
 

@@ -252,6 +252,8 @@ class Canvas:
         self._obstacles: list[tuple[float, float, float, float]] = []
         # node names whose branch is dashed; set by the tree figure, read by a colouring layer
         self.dashed: Collection[str] | None = None
+        # whether a time axis is coming; set by the tree figure, read by a key in a bottom corner
+        self.time_axis: bool = False
         self._d = draw.Drawing(style.width, style.height, origin=(0, 0))
         if style.background:
             self._d.append(draw.Rectangle(0, 0, style.width, style.height, fill=style.background))
