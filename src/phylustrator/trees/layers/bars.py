@@ -85,7 +85,10 @@ def tip_bars(values: dict[str, float], *, width: float = 220.0, gap: float = 10.
                 left = origin if direction > 0 else origin - length
                 canvas.raw_rect(left, y - bar_height / 2, length, bar_height, fill=color)
         canvas.raw_line(origin, axis_y, end, axis_y, "#555555", 1.0)
-        canvas.claim_box(origin, top, end, axis_y + 5)
+        # The automatic margin stops at the furthest claim, so keep room for the end's number even
+        # when `ticks` stop short of it, or the longest bar finishes on the page edge.
+        overhang = text_width(f"{maximum:g}", family=style.font_family, size=tick_size) / 2
+        canvas.claim_box(origin, top, end + direction * overhang, axis_y + 5)
         canvas.obstruct(min(origin, end), top, max(origin, end), axis_y + 5)
         if label:
             x, y = (origin + end) / 2, axis_y + tick_size + style.font_size + 6
