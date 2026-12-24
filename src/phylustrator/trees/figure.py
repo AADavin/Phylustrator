@@ -266,6 +266,9 @@ class Figure:
         # exactly how that has gone wrong. The figure knows; the layers see the canvas; so it goes
         # here, and `color_branches(dashed=...)` overrides it when a caller wants something else.
         canvas.dashed = self.dashed
+        # A key in a bottom corner has to stay off the time axis, whichever was added first, so
+        # the canvas is told of the axis before any layer runs.
+        canvas.time_axis = any(lr.draws_axis(layout) for lr in self.layers if hasattr(lr, "draws_axis"))
         # A layer can hand over a part of itself to go *under* the branches — a fill that is meant
         # to read as the ground the tree stands on, such as a group's fan. Drawn after the skeleton
         # it could only cover it, opaque, or let it through, washed out.
