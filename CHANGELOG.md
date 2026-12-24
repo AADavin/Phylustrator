@@ -45,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one moves along its branch, or is left out (#146).
 
 ### Fixed
+- `colorbar(loc="bottom-left")` sits above the `time_axis` instead of on top of its numbers, in
+  either order of the two layers. Its warning no longer suggests the other corner when that one
+  covers something too (#150).
 - `tip_bars` with `ticks=` that stop short of the end of the axis keeps the same room past the
   longest bar as when a tick is numbered there. The bar and the axis used to finish on the page
   edge, and looked cut off (#149).

@@ -115,6 +115,20 @@ def _warn_covered(canvas, tree, layout, who: str, corner: str, box, *, advice: s
     return hidden
 
 
+#: How far under the panel the time axis's line sits.
+_AXIS_DROP = 14.0
+
+
+def _axis_line(canvas, style) -> float:
+    """The pixel y of the time axis's line, the top of everything the axis draws."""
+    return canvas.size[1] - style.margin_at("bottom") + _AXIS_DROP
+
+
+def _axis_fits(layout) -> bool:
+    """Whether ``time_axis`` draws anything on this layout."""
+    return layout.grows_along_x and layout.kind in ("rectangular", "diagonal")
+
+
 def _outside_box(canvas, style, loc: str, box_w: float, box_h: float, who: str,
                  dy: float = 0.0) -> tuple:
     """The top-left pixel of a block placed outside the panel, past whatever the layers before it
@@ -216,7 +230,8 @@ def colorbar(title: str = "", *, loc: str = "top-left", width: float = 130.0, he
     Like ``legend``, the bar paints the page colour behind itself, so a branch running through its
     corner is hidden rather than scribbled over: it warns and names the branches when that happens.
     Only the two left corners are accepted, since the bar is anchored on the left margin whatever it
-    is given."""
+    is given. On a figure with a ``time_axis``, ``"bottom-left"`` sits just above the axis, whichever
+    of the two layers was added first."""
     _corner(loc, "colorbar")
 
     def layer(canvas, tree, layout, style):
@@ -228,20 +243,36 @@ def colorbar(title: str = "", *, loc: str = "top-left", width: float = 130.0, he
                              (style.margin_at("left"), style.margin_at("top"), style.margin_at("bottom")))
         fs = size if size is not None else style.font_size
         x = left
-        if "bottom" in loc:
-            y = h - bottom * 0.5 - height - fs * 0.9   # bar top, leaving room for the min/max labels
-            title_y = y - fs * 0.6 - 2
-        else:
-            y, title_y = top + fs, top - 2
         lo, hi = labels if labels else (f"{scale['vmin']:.2f}", f"{scale['vmax']:.2f}")
-        top = min(title_y - fs, y) if title else y
-        bottom = y + height + fs * 1.1
         wide = max(width, _text_width(title, fs) if title else 0.0)
         pad = 6.0
+
+        def place(where):
+            """The bar's top, the title's line, and the block's top and bottom in a corner."""
+            if "top" in where:
+                y, title_y = top + fs, top - 2
+            else:
+                if getattr(canvas, "time_axis", False):
+                    # above the axis, with room for the end labels and the backdrop's padding
+                    y = _axis_line(canvas, style) - height - fs * 1.35 - pad - 2
+                else:
+                    y = h - bottom * 0.5 - height - fs * 0.9   # leaving room for the min/max labels
+                title_y = y - fs * 0.6 - 2
+            return y, title_y, min(title_y - fs, y) if title else y, y + height + fs * 1.1
+
+        def patch(where):          # what the backdrop will cover, padding included
+            _, _, head, foot = place(where)
+            return (x - pad, head - pad, wide + 2 * pad, (foot - head) + 2 * pad)
+
         other = "bottom-left" if "top" in loc else "top-left"
-        _warn_covered(canvas, tree, layout, "colorbar", loc,
-                      (x - pad, top - pad, wide + 2 * pad, (bottom - top) + 2 * pad),
-                      advice=f"Move it to {other}.")
+        box = patch(other)
+        if _covered(_branch_points(canvas, tree, layout), box) or _covered_labels(canvas, box):
+            advice = (f"{other} covers something too: pass loc='top-left' with a small inset= and a "
+                      f"margin_top large enough to hold the bar above the tree.")
+        else:
+            advice = f"Move it to {other}."
+        _warn_covered(canvas, tree, layout, "colorbar", loc, patch(loc), advice=advice)
+        y, title_y, top, bottom = place(loc)
         _clear_behind(canvas, style, x, top, wide, bottom - top)
         if title:
             canvas.raw_text(x, title_y, title, anchor="start", weight="bold", size=fs)
@@ -614,7 +645,7 @@ def time_axis(label: str = "Time", *, ticks: int = 5, step: float | None = None,
                           f"and the axis is drawn along the bottom. Nothing was drawn. Use "
                           f"orientation='right' or 'left' for a tree with a time axis.", stacklevel=2)
             return
-        if layout.kind not in ("rectangular", "diagonal"):
+        if not _axis_fits(layout):
             return
         # A cut branch holds up everything past it, so an axis reads wrong for those clades. A cut
         # tip branch moves nothing but itself, which is the usual case and worth no warning.
@@ -625,11 +656,10 @@ def time_axis(label: str = "Time", *, ticks: int = 5, step: float | None = None,
                           f"up everything beyond them, so the axis does not give those clades' "
                           f"real distances. The break marks say the tree is not to scale; the axis "
                           f"says it is. Drop one of them, or cut only tip branches.", stacklevel=2)
-        _, height = canvas.size
         ts = tick_size if tick_size is not None else style.font_size * 0.85
         ls = label_size if label_size is not None else style.font_size
         is_bold = (label_size is not None) if bold is None else bold
-        y = height - style.margin_at("bottom") + 14  # just below the tree area, inside the bottom margin
+        y = _axis_line(canvas, style)  # just below the tree area, inside the bottom margin
         places, texts = at, labels
         if at == "nodes":
             places = sorted({round(layout.x(n), 10) for n in tree.walk() if not n.is_leaf})
@@ -640,6 +670,8 @@ def time_axis(label: str = "Time", *, ticks: int = 5, step: float | None = None,
                        at=places, labels=texts, before_present=before_present, tick_size=ts,
                        label_size=ls, weight="bold" if is_bold else "normal")
 
+    # tells the figure an axis is coming, for the layers that run before this one
+    layer.draws_axis = _axis_fits
     return layer
 
 
