@@ -97,3 +97,22 @@ def test_invalid_values_and_geometry_are_rejected(values, kwargs):
 def test_unknown_tip_names_are_rejected():
     with pytest.raises(ValueError, match="unknown"):
         (figure() + trees.tip_bars({"unknown": 4})).as_svg()
+
+
+@pytest.mark.parametrize("orientation", ["right", "left"])
+@pytest.mark.parametrize("ticks", [None, (0, 4, 8)])
+def test_longest_bar_keeps_room_for_the_end_of_the_axis(orientation, ticks):
+    fig = figure(orientation=orientation) + trees.tip_bars(
+        {"A": 1, "B": 2, "C": 9.5}, ticks=ticks, color="#123456")
+    svg = fig.as_svg()
+    # The automatic margin stops at what was claimed: here, half the number at the axis end.
+    room = text_width("9.5", family=fig.style.font_family, size=fig.style.font_size * 0.85) / 2
+    if orientation == "right":
+        farthest = max(float(r.get("x")) + float(r.get("width")) for r in bars(svg))
+        assert farthest == pytest.approx(fig.style.width - room, abs=0.5)
+    else:
+        farthest = min(float(r.get("x")) for r in bars(svg))
+        assert farthest == pytest.approx(room, abs=0.5)
+    axis_ends = [float(line.get("d").split()[-1].lstrip("L").split(",")[0]) for line in elements(svg, "path")
+                 if line.get("stroke") == "#555555"]
+    assert any(x == pytest.approx(farthest) for x in axis_ends)

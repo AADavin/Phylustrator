@@ -45,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one moves along its branch, or is left out (#146).
 
 ### Fixed
+- `tip_bars` with `ticks=` that stop short of the end of the axis keeps the same room past the
+  longest bar as when a tick is numbered there. The bar and the axis used to finish on the page
+  edge, and looked cut off (#149).
 - `node_intervals` on a rectangular tree makes room in the page margin for a bar that runs past
   the root (for example an HPD older than the root age with `before_present=True`), instead of
   starting it left of the page (#148).
