@@ -14,6 +14,6 @@ colors = {"Marine": "#4C78A8", "Freshwater": "#72B7B2", "Soil": "#B07AA1", "Host
 
 fig = (ph.trees.plot(tree, style=ph.Style(height=700))
        + ph.trees.tip_track(habitat, palette=colors, size=7)
-       + ph.trees.tip_bars(size, width=160, ticks=(0, 5, 10, 15), label="Genome size (Mb)")
+       + ph.trees.tip_bars(size, width=160, ticks=(0, 4, 8), label="Genome size (Mb)")
        + ph.trees.legend(entries=colors, loc="below"))
 fig.save("tips.png")
