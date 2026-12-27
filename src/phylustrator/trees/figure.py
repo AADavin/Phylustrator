@@ -12,6 +12,7 @@ contract, so new decorations never touch the figure.
 
 from __future__ import annotations
 
+import math
 import warnings
 from dataclasses import dataclass, field, replace
 from typing import Callable
@@ -19,7 +20,7 @@ from typing import Callable
 from ..render import OUTWARD, Canvas
 from ..style import Style
 from .layers.breaks import draw_break_marks
-from .layers.clades import clade_extent
+from .layers.clades import clade_extent, clade_wedge
 from .layout import Layout, diagonal, radial, rectangular, unrooted
 from .skeleton import draw_branches
 from .tree import Tree
@@ -121,6 +122,33 @@ class CladeBox:
     def corners(self) -> tuple:
         """The four corners, clockwise from the top left."""
         return ((self.x0, self.y0), (self.x1, self.y0), (self.x1, self.y1), (self.x0, self.y1))
+
+
+@dataclass
+class CladeWedge:
+    """Where a clade's wedge lands on a radial tree, in pixels: the centre of the circle, the inner
+    and outer radius, and the start and end angle in radians, measured as the page draws them
+    (clockwise from the right, since the page's y runs down). The same wedge
+    :func:`~phylustrator.trees.highlight_clade` shades."""
+
+    clade: str
+    cx: float
+    cy: float
+    r0: float
+    r1: float
+    start: float
+    end: float
+
+    @property
+    def mid(self) -> float:
+        """The angle halfway across the wedge, where its name goes."""
+        return (self.start + self.end) / 2
+
+    def point(self, radius: float, angle: float | None = None) -> tuple[float, float]:
+        """The pixel at ``radius`` from the centre, at ``angle`` (the middle of the wedge if left
+        out)."""
+        a = self.mid if angle is None else angle
+        return (self.cx + radius * math.cos(a), self.cy + radius * math.sin(a))
 
 
 class Figure:
@@ -242,16 +270,23 @@ class Figure:
         x_pixels = (canvas.px(layout.xlim[0]), canvas.px(layout.xlim[1]))
         return Geometry(canvas.size, tips, tip_x, nodes, layout.xlim, x_pixels)
 
-    def clade_box(self, clade: str, *, pad: float = 0.4, start: float | None = None) -> CladeBox:
-        """The pixel box around the clade rooted at ``clade``, for this figure's current style.
+    def clade_box(self, clade: str, *, pad: float = 0.4, start: float | None = None,
+                  pad_px: float = 4.0) -> CladeBox | CladeWedge:
+        """Where the clade rooted at ``clade`` lands on the page, in pixels, for this figure's
+        current style: a :class:`CladeBox` on a rectangular or diagonal tree, a :class:`CladeWedge`
+        on a radial one.
 
         Computed from the layout, so it is there before anything is drawn: lay out the zoom lines
-        from it, then draw. ``highlight_clade`` with the same ``pad`` and ``start`` outlines exactly
-        this box. Rectangular and diagonal layouts only, where a clade is a box; it raises on the
-        others."""
+        or a name from it, then draw. ``highlight_clade`` with the same ``pad``, ``start`` and
+        ``pad_px`` shades exactly this box or wedge. The unrooted layout raises: a clade there is a
+        hull round its branches, with no box to give."""
         layout = self._lay_out()
         canvas = Canvas(self._fitted_style(), layout.xlim, layout.ylim,
                         equal_aspect=(self.layout in _ROUND))
+        if layout.kind == "radial":
+            cx, cy, inner, outer, a0, a1 = clade_wedge(canvas, self.tree, layout, clade, pad,
+                                                       pad_px, start)
+            return CladeWedge(clade, cx, cy, inner, outer, a0, a1)
         x0, y0, x1, y1 = clade_extent(self.tree, layout, clade, pad, start=start)
         return CladeBox(clade, canvas.px(x0), canvas.py(y0), canvas.px(x1), canvas.py(y1))
 
@@ -284,7 +319,16 @@ class Figure:
         # before the axis, a key placed below used to land on the axis's own numbers (#113). The
         # order they were added in still decides how they stack against each other.
         outside = [layer for layer in self.layers if getattr(layer, "outside", False)]
-        for layer in [lr for lr in self.layers if not getattr(lr, "outside", False)] + outside:
+        for layer in [lr for lr in self.layers if not getattr(lr, "outside", False)]:
+            layer(canvas, self.tree, layout, style)
+        # A layer can also hand over a part to go *after* every other layer on the tree — a name
+        # that has to clear the tip names, which a clade's shading is added before (#134). The
+        # blocks outside the panel still come last, so they clear it in turn.
+        for layer in self.layers:
+            late = getattr(layer, "after", None)
+            if late is not None:
+                late(canvas, self.tree, layout, style)
+        for layer in outside:
             layer(canvas, self.tree, layout, style)
         # last, so nothing drawn on the tree covers it: a figure that cut a branch has to say so
         draw_break_marks(canvas, self.tree, layout, style)

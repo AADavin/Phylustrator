@@ -433,9 +433,11 @@ def test_the_radial_layout_draws_fans_too():
     assert {"C", "D"} <= set(_texts(svg))
 
 
-def test_a_rectangular_tree_is_sent_to_highlight_clade():
-    with pytest.raises(ValueError, match="highlight_clade"):
-        _svg(_figure(layout="rectangular"))
+def test_a_rectangular_tree_gets_a_strip_not_a_fan():
+    # the groups become bars beside the tips (#147), with no hull drawn behind the branches
+    svg = _svg(_figure(layout="rectangular"))
+    assert not re.search(r'<path[^>]*fill="#7E9CB8"', svg)
+    assert re.search(r'<rect[^>]*fill="#7E9CB8"', svg)
 
 
 def test_most_has_to_be_a_share():

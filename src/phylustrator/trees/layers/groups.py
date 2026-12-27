@@ -35,6 +35,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping
 
 from ...render import text_width
+from .clades import past_recorded, spread_line
 
 _ROUND = ("radial", "unrooted")
 
@@ -529,8 +530,13 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
     hull, the scattered groups and how much of each its bracket holds, and any tip of another group a
     hull covers. ``quiet=True`` says nothing.
 
-    Round layouts only — ``unrooted`` and ``radial``. A rectangular tree's clades are boxes, which
-    :func:`highlight_clade` draws."""
+    On a rectangular or diagonal tree growing right or left, the groups become a strip beside the
+    tips instead: one bar in the group's colour for each run of its tips, set past the tip names and
+    anything else drawn before ``clades``, and the group's name beside its largest run. A group need
+    not be one clade, so a group split over the tree gets a bar for each piece and one name. Names
+    that would overlap are moved apart, with a leader to their bar. ``most``, ``pad`` and
+    ``scattered`` are for the hulls of the round layouts, and are not used on the strip. To shade
+    one clade as a box behind its branches, use :func:`highlight_clade`."""
     if scattered not in ("bracket", "none"):
         raise ValueError(f"clades: scattered is 'bracket' or 'none', not {scattered!r}")
     scattered_as = scattered
@@ -545,9 +551,6 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
         state = canvas.__dict__.setdefault("_clade_plans", {})
         if token in state:
             return state[token]
-        if layout.kind not in _ROUND:
-            raise ValueError(f"clades needs a round layout — unrooted or radial; got {layout.kind!r}. "
-                             f"On a rectangular tree a clade is a box: highlight_clade draws it")
         tips = {leaf.name for leaf in tree.leaves}
         assign = _assignment(groups, columns, tips)
         missing = sorted(set(assign) - tips)
@@ -595,7 +598,78 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
                         "points": list(px.values())}
         return state[token]
 
+    def strip(canvas, tree, layout, style):
+        """The groups as bars beside the tips of a flat tree, each group named once (#147)."""
+        if not layout.grows_along_x:
+            raise ValueError(f"clades on a {layout.kind} tree draws its strip beside the tips, which "
+                             f"needs a tree growing right or left; got "
+                             f"orientation={layout.orientation!r}")
+        tips = {leaf.name for leaf in tree.leaves}
+        assign = _assignment(groups, columns, tips)
+        missing = sorted(set(assign) - tips)
+        assign = {t: g for t, g in assign.items() if t in tips}
+        if not assign:
+            raise ValueError("clades: no tip of this tree is in the table of groups")
+        if not quiet:
+            _warn(missing, {}, {}, {})
+        sign = -1.0 if layout.orientation == "left" else 1.0
+        rows = sorted(((canvas.py(layout.y(leaf)), canvas.px(layout.x(leaf)), leaf.name)
+                       for leaf in tree.leaves))
+        step = min((b[0] - a[0] for a, b in zip(rows, rows[1:])), default=12.0)
+        runs: list[list] = []                       # [group, first row y, last row y, tips]
+        for y, _, name in rows:
+            group = assign.get(name)
+            if runs and group is not None and runs[-1][0] == group:
+                runs[-1][2], runs[-1][3] = y, runs[-1][3] + 1
+            elif group is not None:
+                runs.append([group, y, y, 1])
+            else:
+                runs.append([None, y, y, 0])
+        edge = max(x for _, x, _ in rows) if sign > 0 else min(x for _, x, _ in rows)
+        bar = past_recorded(canvas, rows[0][0] - step, rows[-1][0] + step, edge, sign) + sign * 6.0
+        width = 6.0
+        left = bar if sign > 0 else bar - width
+        for group, y0, y1, _ in runs:
+            if group is None:
+                continue
+            top, bottom = y0 - step / 2 + 0.75, y1 + step / 2 - 0.75
+            canvas.raw_rect(left, top, width, bottom - top, fill=(palette or {}).get(group, color),
+                            stroke=stroke or "none", stroke_width=stroke_width if stroke else 0.0,
+                            opacity=opacity)
+            canvas.obstruct(left, top, left + width, bottom)
+            canvas.claim_box(left, top, left + width, bottom)
+        if not labels:
+            return
+        said = labels if isinstance(labels, dict) else None
+        fs = label_size if label_size is not None else style.font_size
+        family = style.label_family or style.font_family
+        largest: dict = {}
+        for group, y0, y1, n in runs:
+            if group is not None and (group not in largest or n > largest[group][2]):
+                largest[group] = ((y0 + y1) / 2, group, n)
+        names = []
+        for mid, group, _ in sorted(largest.values()):
+            text = said.get(group) if said is not None else group
+            if text:
+                names.append((mid, group, str(text)))
+        if not names:
+            return
+        placed = spread_line([m for m, _, _ in names], [fs * 0.6] * len(names), 2.0)
+        x = left + width + 6.0 if sign > 0 else left - 6.0
+        anchor = "start" if sign > 0 else "end"
+        for (mid, group, text), y in zip(names, placed):
+            if abs(y - mid) > 1.5:              # moved off its bar: a leader says which bar it names
+                outer = left + width if sign > 0 else left
+                canvas.raw_line(outer + sign * 1.0, mid, x - sign * 2.0, y, leader_color,
+                                leader_width)
+            canvas.raw_text(x, y, text, anchor=anchor, size=fs,
+                            color=label_color or (palette or {}).get(group, "#333333"),
+                            family=style.label_family)
+            canvas.claim_text(x, y, text_width(text, family=family, size=fs), fs, anchor=anchor)
+
     def behind(canvas, tree, layout, style):
+        if layout.kind not in _ROUND:
+            return
         drawn = plan(canvas, tree, layout, style)
         for group, (d, _, _, _, _) in drawn["shapes"].items():
             if d is not None:
@@ -603,6 +677,11 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
                                 stroke=stroke or "none", stroke_width=stroke_width if stroke else 0.0)
 
     def layer(canvas, tree, layout, style):
+        if layout.kind not in _ROUND:
+            if layout.kind not in ("rectangular", "diagonal"):
+                raise ValueError(f"clades does not draw on the {layout.kind!r} layout")
+            strip(canvas, tree, layout, style)
+            return
         drawn = plan(canvas, tree, layout, style)
         for d, _, _, _, _ in drawn["brackets"].values():
             canvas.raw_path(d, stroke=bracket_color, stroke_width=bracket_width)

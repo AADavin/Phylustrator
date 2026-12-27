@@ -322,7 +322,7 @@ def test_a_clade_box_follows_the_orientation():
 
 def test_a_clade_box_still_needs_a_tip_order_axis():
     with pytest.raises(ValueError, match="rectangular or diagonal"):
-        plot(loads(_NWK), layout="radial").clade_box("ab")
+        plot(loads(_NWK), layout="unrooted").clade_box("ab")
 
 
 def test_a_time_axis_draws_on_a_right_facing_tree_and_warns_on_a_turned_one():

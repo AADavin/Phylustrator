@@ -22,6 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bottom of the page warns (#131).
 
 ### Added
+- `highlight_clade(label=...)` names the clade: a bar in the clade's colour along its tips and the
+  name beside it, past the tip names on a rectangular tree and past the rim of the wedge on a radial
+  one. The name clears the tip names even when they are added after the shading (#134).
+- `Figure.clade_box` answers on a radial tree too, with a `CladeWedge`: the centre, the inner and
+  outer radius and the two angles of the wedge `highlight_clade` shades, to place a name by hand (#124).
+- `clades` draws on a rectangular or diagonal tree: a strip beside the tips with one bar for each run
+  of a group and the group's name once, at its largest run. A group split over the tree gets a bar for
+  each piece (#147).
 - `tip_labels(spread=True)` moves the names of neighbouring tips apart round a radial tree, so
   two tips a fraction of a degree apart no longer get two names in one place. A moved name steps a
   little further out and keeps a thin leader to its tip; a name with room stays where it was. When

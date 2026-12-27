@@ -83,8 +83,9 @@ def test_the_box_a_zoom_line_points_at_is_the_box_on_the_page():
 
 
 def test_a_clade_box_needs_the_layout_that_has_one():
+    # the radial tree gives a wedge instead (#124); the unrooted one has no box to give
     with pytest.raises(ValueError, match="rectangular"):
-        plot(loads(NWK), layout="radial").clade_box("ab")
+        plot(loads(NWK), layout="unrooted").clade_box("ab")
 
 
 def test_a_name_that_is_not_in_the_tree_is_refused():
