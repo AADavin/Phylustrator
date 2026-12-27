@@ -271,3 +271,25 @@ def test_no_offset_draws_exactly_what_it_drew_before():
     plain = (_figure() + branch_events(events, legend=False)).as_svg()
     zero = (_figure() + branch_events(events, legend=False, offset=0.0)).as_svg()
     assert plain == zero
+
+
+@pytest.mark.parametrize("layout", ["rectangular", "diagonal"])
+@pytest.mark.parametrize("begins,stops,first,last", [
+    (None, None, 0.0, 1.0), (1.0, None, 0.5, 1.0), (1.0, 1.5, 0.5, 0.75), (None, 1.0, 0.0, 0.5)])
+def test_part_of_the_stem_can_be_drawn(layout, begins, stops, first, last) -> None:
+    """The root's own branch is the stem: ``from`` and ``to`` are depths on it, as on any other
+    branch (#155). The stem of this tree runs from depth 0 to 2."""
+    tree = loads("((A:1,B:1)AB:1,C:2)R:2;")
+    figure = plot(tree, layout=layout, skeleton=False, style=Style(width=600, height=300, margin=40))
+    root = {node.name: node for node in figure.geometry().nodes}["R"]
+    piece = {"branch": "R"}
+    if begins is not None:
+        piece["from"] = begins
+    if stops is not None:
+        piece["to"] = stops
+    figure += gene_path([piece])
+    ((path, _, _),) = _paths(figure.as_svg(), stroke="#c1443c")
+    points = _points(path)
+    top = 40.0                                     # the stem starts on the left margin
+    for actual, fraction in ((points[0][0], first), (points[-1][0], last)):
+        assert actual == pytest.approx(top + fraction * (root.x - top), abs=0.01)

@@ -15,6 +15,7 @@ _OUTWARD = {"right": (1.0, 0.0), "left": (-1.0, 0.0), "down": (0.0, 1.0), "up": 
 
 
 def tip_track(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
+              limits: tuple[float, float] | None = None,
               size: float = 11.0, offset: float = 8.0, shape: str = "square",
               stroke: str = "white", stroke_width: float = 0.5,
               label: str = "", label_angle: float = -90.0, label_size: float | None = None,
@@ -23,6 +24,10 @@ def tip_track(values, *, cmap: Colormap = "viridis", palette: dict | None = None
     branches (so the two share a scale). Also records the scale, so a ``colorbar``/``legend`` can
     follow even without ``color_branches``. ``shape`` is any glyph
     :meth:`~phylustrator.render.Canvas.raw_marker` draws (``"square"``, ``"circle"``, …).
+
+    ``limits`` fixes the numeric colour range, as in ``color_branches``, so the same value keeps
+    its colour across figures that hold different values. Values outside it take the end
+    colours; a ``colorbar`` follows the range. Ignored for labels, which take ``palette``.
 
     ``stroke`` outlines every chip. The default white keeps neighbouring chips apart on a colour
     figure; an ink outline (``stroke="#1a1a1a"``) is what a black-and-white presence/absence column
@@ -50,7 +55,7 @@ def tip_track(values, *, cmap: Colormap = "viridis", palette: dict | None = None
     is dropped with a warning. Returns a layer."""
 
     def layer(canvas, tree, layout, style):
-        colors, scale = map_values(values, cmap=cmap, palette=palette)
+        colors, scale = map_values(values, cmap=cmap, palette=palette, limits=limits)
         if scale is not None:
             canvas.scale = scale
         cx0, cy0 = canvas.px(0.0), canvas.py(0.0)  # the origin/centre, for pushing chips outward
@@ -240,6 +245,7 @@ def _sector_box(
 
 
 def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
+         limits: tuple[float, float] | None = None,
          gap: float | None = None, width: float | None = None, radius_pct: float = 100.0,
          opacity: float = 1.0, edge: str | None = None, edge_width: float = 0.6,
          labels=None, label_size: float | None = None, label_color: str | None = None,
@@ -257,6 +263,10 @@ def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
     outermost tip; lower brings it in, so a few long branches can extend past it instead of blowing
     the ring outward). Colours ``values`` like :func:`color_branches` and records the scale for a
     ``legend``.
+
+    ``limits`` fixes the numeric colour range, as in ``color_branches``, so the same value keeps
+    its colour across figures that hold different values. Values outside it take the end
+    colours; a ``colorbar`` follows the range. Ignored for labels, which take ``palette``.
 
     ``labels=True`` writes each band's own value just outside the ring, at the middle of the band
     and upright, which is how the major clades around a circular tree are usually named — the
@@ -283,7 +293,7 @@ def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
             raise ValueError(f"ring draws a circle of arcs around the tree's centre, which needs a "
                              f"round layout: a {layout.kind} tree has no centre, and its tips are a "
                              f"row rather than a fan. Use layout='radial' or layout='unrooted'.")
-        colors, scale = map_values(values, cmap=cmap, palette=palette)
+        colors, scale = map_values(values, cmap=cmap, palette=palette, limits=limits)
         if scale is not None:
             canvas.scale = scale
         leaves = tree.leaves
@@ -460,6 +470,7 @@ def _spread(want, spans, pad):
 
 
 def rubberband(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
+               limits: tuple[float, float] | None = None,
                gap: float | None = None, width: float | None = None,
                smooth: float = 0.18, opacity: float = 1.0):
     """A smooth, round population band wrapped around the tree, instead of sitting on a fixed-radius
@@ -468,6 +479,10 @@ def rubberband(values, *, cmap: Colormap = "viridis", palette: dict | None = Non
     loose on the other), and then rounded off by smoothing that outline over angle. A clamp keeps it
     from ever crossing a branch. Best with a ``radial`` layout, where the tips fan out from the root.
 
+    ``limits`` fixes the numeric colour range, as in ``color_branches``, so the same value keeps
+    its colour across figures that hold different values. Values outside it take the end
+    colours; a ``colorbar`` follows the range. Ignored for labels, which take ``palette``.
+
     ``gap`` is that constant distance from the branches to the band. ``smooth`` is the roundness —
     the fraction of the full turn the outline is averaged over (0 hugs the branches; larger rounds
     into big lobes and, high enough, a near-circle). ``width`` is the band thickness. ``gap`` and
@@ -475,7 +490,7 @@ def rubberband(values, *, cmap: Colormap = "viridis", palette: dict | None = Non
     :func:`color_branches` and records the scale for a ``legend``. Returns a layer."""
 
     def layer(canvas, tree, layout, style):
-        colors, scale = map_values(values, cmap=cmap, palette=palette)
+        colors, scale = map_values(values, cmap=cmap, palette=palette, limits=limits)
         if scale is not None:
             canvas.scale = scale
         cx0, cy0 = canvas.px(0.0), canvas.py(0.0)

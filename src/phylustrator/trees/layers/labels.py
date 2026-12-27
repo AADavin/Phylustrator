@@ -9,6 +9,7 @@ pair of capabilities.
 from __future__ import annotations
 
 import math
+import warnings
 
 from ...render import text_width
 
@@ -117,7 +118,7 @@ def tip_labels(*, size=None, color=None, offset: float = 6.0, values=None, text=
                upright: bool = False, markup: bool = False, aligned: bool = False,
                leader: bool = True,
                leader_color: str = "#bbbbbb", leader_width: float = 0.7,
-               leader_dash: str = "1,3"):
+               leader_dash: str = "1,3", spread: bool = False):
     """Write each leaf's name just past its tip. On a rectangular tree the names sit to the right; on
     a diagonal tree they follow its orientation — to the right, or centred under the tips of a
     ``"down"`` tree — and stay upright; on a radial or unrooted tree they are rotated to run along
@@ -140,6 +141,12 @@ def tip_labels(*, size=None, color=None, offset: float = 6.0, values=None, text=
     terminal branches longer than they are, so the figure no longer shows the lengths it is about.
     ``leader=False`` leaves the joins out, and ``leader_color`` / ``leader_width`` / ``leader_dash``
     set how they look. Rectangular and diagonal trees, where the tips end along one line.
+
+    ``spread=True`` moves the names of neighbouring tips apart round a radial tree, so two tips a
+    fraction of a degree apart do not get two names in one place. A name that has to move steps a
+    little further out and keeps a thin leader back to its tip; a name with room stays where it
+    was. It is for a radial tree where only some tips carry a name, through ``values`` or ``text``:
+    when the names cannot all fit round the circle, it warns and leaves them where they were.
     Returns a layer."""
     say = _labeller(values, text)
 
@@ -150,6 +157,12 @@ def tip_labels(*, size=None, color=None, offset: float = 6.0, values=None, text=
                              f"rectangular or diagonal; got {layout.kind!r}. On a round tree the "
                              f"names already fan out from one centre.")
         edge = _column(tree, layout) if aligned else None
+        if spread and layout.kind != "radial":
+            raise ValueError(f"tip_labels(spread=True) moves names apart round the circle of a "
+                             f"radial tree; got {layout.kind!r}. On an unrooted tree each name "
+                             f"points away from its own parent, so there is no one circle to "
+                             f"spread them on.")
+        moved = _spread_names(canvas, tree, layout, style, say, size, offset) if spread else {}
         for leaf in tree.leaves:
             written = say(leaf)
             if not written:
@@ -191,6 +204,15 @@ def tip_labels(*, size=None, color=None, offset: float = 6.0, values=None, text=
             dx, dy = lx - ax, ly - ay
             dist = math.hypot(dx, dy) or 1.0
             ox, oy = lx + offset * dx / dist, ly + offset * dy / dist
+            if leaf in moved:
+                # the name steps out a little and turns to its new angle; a leader runs back to the
+                # tip, so it is still clear which tip it names
+                theta, out = moved[leaf]
+                ox, oy = ax + out * math.cos(theta), ay + out * math.sin(theta)
+                canvas.raw_line(lx + 2 * dx / dist, ly + 2 * dy / dist,
+                                ax + (out - 2) * math.cos(theta), ay + (out - 2) * math.sin(theta),
+                                leader_color, leader_width)
+                dx, dy = math.cos(theta), math.sin(theta)
             angle = math.degrees(math.atan2(dy, dx))
             if upright:
                 # the name still steps outward from the tree, it just does not turn with it; the
@@ -211,6 +233,38 @@ def tip_labels(*, size=None, color=None, offset: float = 6.0, values=None, text=
             canvas.claim_text(ox, oy, wide, fs, anchor=place, rotate=turn)
 
     return layer
+
+
+def _spread_names(canvas, tree, layout, style, say, size, offset) -> dict:
+    """``{leaf: (angle, radius)}`` for the names ``tip_labels(spread=True)`` has to move, in pixels
+    round the centre of a radial tree. Names that already clear their neighbours are left out."""
+    from .tracks import _spread  # the ring's names are spread the same way
+
+    fs = size or style.font_size
+    ax, ay = canvas.px(0.0), canvas.py(0.0)
+    named = []
+    for leaf in tree.leaves:
+        if not say(leaf):
+            continue
+        lx, ly = canvas.px(layout.x(leaf)), canvas.py(layout.y(leaf))
+        named.append((leaf, math.atan2(ly - ay, lx - ax), math.hypot(lx - ax, ly - ay) + offset))
+    if len(named) < 2:
+        return {}
+    # a turned name is one line of text tall across the circle; seen from the centre it covers that
+    # height at the radius where it starts, its narrowest point
+    want = [a for _, a, _ in named]
+    spans = [(-fs * 0.6 / r, fs * 0.6 / r) for _, _, r in named]
+    placed = _spread(want, spans, fs * 0.15 / max(r for _, _, r in named))
+    if placed is None:
+        warnings.warn(f"tip_labels: the {len(named)} names do not fit round the circle, so spread "
+                      f"left them where they were. Name fewer tips, or pass a smaller size=.",
+                      stacklevel=3)
+        return {}
+    out = {}
+    for (leaf, a, r), b in zip(named, placed):
+        if abs((b - a + math.pi) % math.tau - math.pi) * r > 1.5:
+            out[leaf] = (b, r + fs * 0.8)
+    return out
 
 
 def node_labels(*, size=None, color="#888888", offset: float = 4.0, values=None, text=None,

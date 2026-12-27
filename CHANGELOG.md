@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bottom of the page warns (#131).
 
 ### Added
+- `tip_labels(spread=True)` moves the names of neighbouring tips apart round a radial tree, so
+  two tips a fraction of a degree apart no longer get two names in one place. A moved name steps a
+  little further out and keeps a thin leader to its tip; a name with room stays where it was. When
+  the names cannot all fit, it warns and leaves them in place (#152).
+- `ring`, `tip_track` and `rubberband` take `limits=(low, high)`, as `color_branches` does, so one
+  value keeps one colour across figures that hold different values (#156).
 - A website, <https://aadavin.github.io/Phylustrator/>: a landing page and an examples gallery of
   14 figures in four sections (trees, marking a tree, panels and pages, genomes). Each figure opens
   with the script that drew it and the data file it read. The scripts are in `gallery/examples/`,
@@ -45,6 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one moves along its branch, or is left out (#146).
 
 ### Fixed
+- `gene_path` draws part of the stem: on the root's own branch, `from` and `to` are depths, as on
+  every other branch. They used to be ignored there, so the whole stem was drawn, or nothing (#155).
 - `colorbar(loc="bottom-left")` sits above the `time_axis` instead of on top of its numbers, in
   either order of the two layers. Its warning no longer suggests the other corner when that one
   covers something too (#150).

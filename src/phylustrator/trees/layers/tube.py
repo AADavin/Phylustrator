@@ -163,7 +163,9 @@ def gene_path(segments, *, color: str = "#c1443c", width: float = 1.8, dash: boo
             start, corner, end = _branch_corner(canvas, layout, node)
             # `from` moves the corner, but `to` remains a depth on the original branch.
             branch_origin = corner
-            lo = layout.depth(node) if node.parent is None else layout.depth(node.parent)
+            # the root's branch is the stem, which starts root_branch above the root
+            lo = (layout.depth(node) - layout.root_branch if node.parent is None
+                  else layout.depth(node.parent))
             hi = layout.depth(node)
             span = (hi - lo) or 1.0
             begins = piece.get("from")
