@@ -159,6 +159,7 @@ class Figure:
                  style: Style | None = None, dashed=None, skeleton: bool = True,
                  cladogram: bool = False, orientation: str = "right", align_tips: bool = False,
                  cut: float | dict | None = None, daylight: bool | int | str = False,
+                 start: float | None = None, end: float | None = None,
                  layers: tuple[Layer, ...] = ()) -> None:
         if layout not in _LAYOUTS:
             raise ValueError(f"unknown layout {layout!r}; choose from {sorted(_LAYOUTS)}")
@@ -170,6 +171,17 @@ class Figure:
                              f"which spreads it over the whole circle; the {layout} layout places "
                              f"its branches along an axis or an angle of its own, so there is no "
                              f"daylight to share out")
+        if (start is not None or end is not None) and layout != "radial":
+            raise ValueError(f"start= and end= are the angles the radial layout spreads its tips "
+                             f"over; the {layout} layout has none")
+        if layout == "radial":
+            lo = 0.0 if start is None else float(start)
+            hi = 350.0 if end is None else float(end)
+            if not (math.isfinite(lo) and math.isfinite(hi) and 0.0 < hi - lo < 360.0):
+                raise ValueError(f"the radial layout spreads its tips from start= to end= degrees, "
+                                 f"so end has to be above start and less than a full turn past it, "
+                                 f"leaving the seam between the last tip and the first; got "
+                                 f"start={lo:g}, end={hi:g}")
         if isinstance(cut, dict):
             named = {n.name for n in tree.walk() if n.name}
             unknown = sorted(str(k) for k in cut if k not in named)
@@ -205,6 +217,9 @@ class Figure:
         self.cut = cut if isinstance(cut, dict) or cut is None else float(cut)
         # spread an unrooted tree over the whole circle rather than leaving one side of it empty
         self.daylight = daylight
+        # the angles a radial tree's tips are spread over; the rest of the circle is the seam (#122)
+        self.start = start
+        self.end = end
         self.style = style or Style()
         self.dashed = dashed  # node names whose branch is drawn dashed (e.g. extinct lineages)
         # whether to draw the default-colour base skeleton first. Turn OFF when a colouring layer
@@ -224,7 +239,8 @@ class Figure:
         return Figure(self.tree, layout=self.layout, stem=self.stem, style=self.style,
                       dashed=self.dashed, skeleton=self.skeleton, cladogram=self.cladogram,
                       orientation=self.orientation, align_tips=self.align_tips,
-                      cut=self.cut, daylight=self.daylight, layers=self.layers + (layer,))
+                      cut=self.cut, daylight=self.daylight, start=self.start, end=self.end,
+                      layers=self.layers + (layer,))
 
     def with_size(self, width: float, height: float) -> "Figure":
         """A copy of this figure rendered at a given pixel size (same tree, layers, style otherwise).
@@ -236,7 +252,8 @@ class Figure:
         return Figure(self.tree, layout=self.layout, stem=self.stem, style=style,
                       dashed=self.dashed, skeleton=self.skeleton, cladogram=self.cladogram,
                       orientation=self.orientation, align_tips=self.align_tips,
-                      cut=self.cut, daylight=self.daylight, layers=self.layers)
+                      cut=self.cut, daylight=self.daylight, start=self.start, end=self.end,
+                      layers=self.layers)
 
     def _lay_out(self) -> Layout:
         """This figure's layout. One place, so an option reaches the drawing, ``geometry()`` and
@@ -247,6 +264,9 @@ class Figure:
         extra: dict = {"orientation": self.orientation} if self.layout in _TURNS else {}
         if self.layout in _ALIGNS:
             extra["align_tips"] = self.align_tips
+        if self.layout == "radial":
+            extra.update({k: v for k, v in (("start", self.start), ("end", self.end))
+                          if v is not None})
         if self.layout in _DAYLIGHT:
             extra["daylight"] = self.daylight
             if self.daylight == "backbone":
@@ -428,7 +448,8 @@ def plot(tree: Tree, *, layout: str = "rectangular", stem: bool = True,
          style: Style | None = None, dashed=None, skeleton: bool = True,
          cladogram: bool = False, orientation: str = "right",
          align_tips: bool = False, cut: float | dict | None = None,
-         daylight: bool | int | str = False) -> Figure:
+         daylight: bool | int | str = False, start: float | None = None,
+         end: float | None = None) -> Figure:
     """Start a figure for ``tree``. Add layers with ``+``, then :meth:`Figure.save`. ``dashed`` is an
     optional set of node names whose branches are drawn dashed (e.g. extinct lineages). Set
     ``skeleton=False`` when a colouring layer paints every branch itself (so dashed branches are not
@@ -462,12 +483,17 @@ def plot(tree: Tree, *, layout: str = "rectangular", stem: bool = True,
     true length: the two long stems of a tree rooted between two domains, say (#145). A branch is
     named by the node below it.
 
+    ``start`` and ``end`` are the angles in degrees a **radial** tree spreads its tips over, from
+    3 o'clock and clockwise: 0 and 350 by default. The rest of the circle is the seam between the
+    last tip and the first. Widen it for ring names or a key (``end=320``), or draw a half circle
+    (``start=180, end=360``). A ring is left open across a seam wider than the default ten degrees.
+
     The right and bottom margins are **automatic** unless the style pins them: the panel narrows
     until the tip names, the chips past them and any key placed beside the figure all fit the page.
     See :attr:`Style.margin_right`."""
     return Figure(tree, layout=layout, stem=stem, style=style, dashed=dashed, skeleton=skeleton,
                   cladogram=cladogram, orientation=orientation, align_tips=align_tips, cut=cut,
-                  daylight=daylight)
+                  daylight=daylight, start=start, end=end)
 
 
 def _draw_skeleton(canvas: Canvas, tree: Tree, layout: Layout, style: Style, dashed=None) -> None:

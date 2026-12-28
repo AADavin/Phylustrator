@@ -93,8 +93,17 @@ def clade_wedge(canvas, tree, layout, clade: str, pad: float = 0.4, pad_px: floa
         if start < stem:
             raise ValueError("start falls inside the root stem, which the radial layout does not draw")
         inner = abs(canvas.px(start - stem) - cx)
-    return (cx, cy, inner, max(r_px(leaf) for leaf in leaves) + pad_px,
-            min(angles) - pad * step, max(angles) + pad * step)
+    a0, a1 = min(angles) - pad * step, max(angles) + pad * step
+    # never past halfway to the next tip outside the clade, which may sit just across the seam
+    # (#122): with few tips, the seam is narrower than the padding
+    held = {id(leaf) for leaf in leaves}
+    others = [layout.angle[leaf] for leaf in tree.leaves if id(leaf) not in held]
+    if others:
+        below = max((t - math.tau * math.ceil((t - min(angles)) / math.tau) for t in others))
+        above = min((t + math.tau * math.ceil((max(angles) - t) / math.tau) for t in others))
+        a0 = max(a0, (min(angles) + below) / 2)
+        a1 = min(a1, (max(angles) + above) / 2)
+    return (cx, cy, inner, max(r_px(leaf) for leaf in leaves) + pad_px, a0, a1)
 
 
 def past_recorded(canvas, lo: float, hi: float, edge: float, sign: float) -> float:

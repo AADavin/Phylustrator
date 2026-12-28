@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bottom of the page warns (#131).
 
 ### Added
+- `plot(layout="radial", start=..., end=...)` sets the angles the tips are spread over, so the seam
+  can be widened for ring names or a key, or the tree drawn as a half circle (#122).
+- `clades(shape="bracket")` marks every group with a bracket past its tips instead of a hull behind
+  its branches: an arc round the tree on a radial layout. Brackets cover no one else's tips, and they
+  stand outside `tip_track` rings added before them (#136).
 - `highlight_clade(label=...)` names the clade: a bar in the clade's colour along its tips and the
   name beside it, past the tip names on a rectangular tree and past the rim of the wedge on a radial
   one. The name clears the tip names even when they are added after the shading (#134).
@@ -59,6 +64,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one moves along its branch, or is left out (#146).
 
 ### Fixed
+- A `ring` stays open across a radial seam widened past the default ten degrees, instead of drawing a
+  band across the gap for no tip. A `highlight_clade` wedge stops halfway to the tip across the seam,
+  so on a small tree it no longer covers the last tip as well as the first (#122).
 - `gene_path` draws part of the stem: on the root's own branch, `from` and `to` are depths, as on
   every other branch. They used to be ignored there, so the whole stem was drawn, or nothing (#155).
 - `colorbar(loc="bottom-left")` sits above the `time_axis` instead of on top of its numbers, in

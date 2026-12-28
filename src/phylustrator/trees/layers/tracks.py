@@ -244,6 +244,18 @@ def _sector_box(
     return min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad
 
 
+def seam_open(layout, angles) -> bool:
+    """Whether a radial tree's seam is left open by what is drawn round it: it is, when it was
+    widened past the default ten degrees and is wider than the spacing between neighbouring tips.
+    ``angles`` are the tips' angles, sorted. The default seam stays closed, as it always has."""
+    span = getattr(layout, "span", None)
+    if layout.kind != "radial" or span is None or len(angles) < 2:
+        return False
+    seam = math.tau - (angles[-1] - angles[0])
+    steps = sorted(b - a for a, b in zip(angles, angles[1:]))
+    return bool(360.0 - (span[1] - span[0]) > 10.0 + 1e-6 and seam > 1.5 * steps[len(steps) // 2])
+
+
 def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
          limits: tuple[float, float] | None = None,
          gap: float | None = None, width: float | None = None, radius_pct: float = 100.0,
@@ -325,6 +337,11 @@ def ring(values, *, cmap: Colormap = "viridis", palette: dict | None = None,
         # depending on the number of tips (#140).
         start = (a[-1] - math.tau + a[0]) / 2
         end = start + math.tau
+        if seam_open(layout, a):
+            # a seam widened on purpose stays open: the ring stops half a tip's spacing past the
+            # first and last tips, rather than drawing a band across the gap for no tip (#122)
+            start = a[0] - (a[1] - a[0]) / 2
+            end = a[-1] + (a[-1] - a[-2]) / 2
         b = [start] + [(a[i - 1] + a[i]) / 2 for i in range(1, n)] + [end]
         for i, lf in enumerate(ordered):
             color = colors.get(lf.name)

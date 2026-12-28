@@ -262,7 +262,7 @@ def test_leaves_go_under_the_branches():
 
 def test_most_of_a_group_gets_a_fan_and_the_strays_are_counted():
     groups = dict(_GROUPS, b1="A")                 # one A tip sits among the Bs
-    with pytest.warns(UserWarning, match=r"Tips outside their group's hull: A 1"):
+    with pytest.warns(UserWarning, match=r"Tips outside their group's mark: A 1"):
         svg = _figure(groups).as_svg()
     assert "A" in _texts(svg)
 
@@ -347,7 +347,7 @@ def test_most_decides_how_much_of_a_group_a_fan_needs():
 
 def test_a_group_of_one_tip_is_named_without_a_fan():
     groups = dict(_GROUPS, d4="Solo")
-    with pytest.warns(UserWarning, match="Tips outside their group's hull: D 1"):
+    with pytest.warns(UserWarning, match="Tips outside their group's mark: D 1"):
         svg = _figure(groups).as_svg()
     assert "Solo" in _texts(svg)
     assert len(_fans(svg)) == 4

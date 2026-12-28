@@ -52,6 +52,10 @@ class Layout:
     #: the nodes whose own branch is longer than :attr:`cut`, so is drawn shortened. A figure laid
     #: out like this has to say so on the branch, or it misstates its own data.
     cut_at: frozenset = frozenset()
+    #: radial only: the angles in degrees the tips are spread over, first tip to last. What is left
+    #: of the circle is the seam, which a layer drawing round the tree leaves open when it is wider
+    #: than the default ten degrees.
+    span: tuple[float, float] | None = None
 
     def x(self, node: Node) -> float:
         return self.coords[node][0]
@@ -242,7 +246,8 @@ def radial(tree: Tree, *, stem: bool = False, start: float = 0.0, end: float = 3
     xs = [p[0] for p in coords.values()]
     ys = [p[1] for p in coords.values()]
     return Layout("radial", coords, (min(xs), max(xs)), (min(ys), max(ys)),
-                  root_branch=0.0, angle=angle, cut=cut, cut_at=cut_branches(tree, cut))
+                  root_branch=0.0, angle=angle, cut=cut, cut_at=cut_branches(tree, cut),
+                  span=(float(start), float(end)))
 
 
 def diagonal(tree: Tree, *, stem: bool = True, cladogram: bool = False,

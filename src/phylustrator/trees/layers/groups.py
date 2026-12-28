@@ -35,7 +35,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping
 
 from ...render import text_width
-from .clades import past_recorded, spread_line
+from .clades import _tip_step, past_recorded, spread_line
 
 _ROUND = ("radial", "unrooted")
 
@@ -376,6 +376,24 @@ def _bracket(tips, crown, gap: float = 6.0):
     return d, points, math.atan2(uy, ux), points[5]
 
 
+def _arc(tips, centre, gap: float, step: float):
+    """An arc round the centre of a radial tree, just past a group's tips: its SVG path, its points,
+    the angle of its middle, and its middle. It reaches ``step`` past the first and last tip, at the
+    furthest tip's radius plus ``gap``."""
+    cx, cy = centre
+    raw = [math.atan2(y - cy, x - cx) for x, y in tips]
+    ref = raw[0]
+    angles = [ref + math.remainder(a - ref, math.tau) for a in raw]
+    a0, a1 = min(angles) - step, max(angles) + step
+    r = max(math.hypot(x - cx, y - cy) for x, y in tips) + gap
+    points = [(cx + r * math.cos(a0 + (a1 - a0) * k / 20), cy + r * math.sin(a0 + (a1 - a0) * k / 20))
+              for k in range(21)]
+    large = 1 if a1 - a0 > math.pi else 0
+    d = (f"M{points[0][0]:.2f},{points[0][1]:.2f} A{r:.2f},{r:.2f} 0 {large} 1 "
+         f"{points[-1][0]:.2f},{points[-1][1]:.2f}")
+    return d, points, (a0 + a1) / 2, points[10]
+
+
 def _inside(x, y, polygon) -> bool:
     hit = False
     j = len(polygon) - 1
@@ -496,7 +514,7 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
            most: float = 0.5, pad: float = 3.0, labels=True, label_size: float | None = None,
            label_color: str | None = None, gap: float = 14.0, leader_color: str = "#9a9a9a",
            leader_width: float = 0.8, scattered: str = "bracket", bracket_color: str = "#8a8a8a",
-           bracket_width: float = 1.0, quiet: bool = False):
+           bracket_width: float = 1.0, quiet: bool = False, shape: str = "leaf"):
     """Shade each named group of tips with a hull and name it outside the tree. Returns a layer.
 
     ``groups`` is ``{tip: group}``, ``{group: [tips]}``, or the path to a TSV or CSV of tips and
@@ -526,6 +544,11 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
     like ``(``, and the name goes beside it with a leader line, placed as a hull's name is.
     ``scattered="none"`` leaves such groups out.
 
+    ``shape="bracket"`` marks every group that way, not only the scattered ones: a bracket past the
+    group's tips instead of a hull behind its branches. Brackets cover no one else's tips and leave
+    the area of the tree free for ``tip_track`` rings, which they stand outside of when the rings are
+    added first. ``shape="leaf"``, the default, draws the hulls.
+
     What could not be shown cleanly is said in one warning, by group: the tips left outside a group's
     hull, the scattered groups and how much of each its bracket holds, and any tip of another group a
     hull covers. ``quiet=True`` says nothing.
@@ -537,6 +560,8 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
     that would overlap are moved apart, with a leader to their bar. ``most``, ``pad`` and
     ``scattered`` are for the hulls of the round layouts, and are not used on the strip. To shade
     one clade as a box behind its branches, use :func:`highlight_clade`."""
+    if shape not in ("leaf", "bracket"):
+        raise ValueError(f"clades: shape is 'leaf' or 'bracket', not {shape!r}")
     if scattered not in ("bracket", "none"):
         raise ValueError(f"clades: scattered is 'bracket' or 'none', not {scattered!r}")
     scattered_as = scattered
@@ -559,6 +584,14 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
             raise ValueError("clades: no tip of this tree is in the table of groups")
         fans, strays, scattered = _choose(tree, assign, layout.kind == "unrooted", most)
         px = {id(n): (canvas.px(layout.x(n)), canvas.py(layout.y(n))) for n in tree.walk()}
+        pieces: dict = {}                     # group -> (its tips' pixels, its crown's pixel)
+        if shape == "bracket":
+            for group, (base, cut, which, held) in fans.items():
+                away = cut.parent if which == "below" else cut
+                piece = [n for n in _reach(base, away) if n.is_leaf]
+                pieces[group] = ([px[id(leaf)] for leaf in piece], px[id(base)], held,
+                                 [leaf.name for leaf in piece])
+            fans = {}
         shapes = {}
         covered: dict[str, int] = {}
         for group, (base, cut, which, held) in fans.items():
@@ -589,13 +622,16 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
                 base, cut, which, _ = pick
                 away = cut.parent if which == "below" else cut
                 piece = [n for n in _reach(base, away) if n.is_leaf]
-                d, points, mid, rim = _bracket([px[id(leaf)] for leaf in piece], px[id(base)])
-                brackets[group] = (d, points, mid, rim, held)
-                members[group] = [leaf.name for leaf in piece]
+                pieces[group] = ([px[id(leaf)] for leaf in piece], px[id(base)], held,
+                                 [leaf.name for leaf in piece])
+        for group, (tips_px, crown, held, names) in pieces.items():
+            d, points, mid, rim = _bracket(tips_px, crown)
+            brackets[group] = (d, points, mid, rim, held)
+            members[group] = names
         if not quiet:
             _warn(missing, strays, scattered, covered, bracketed=bool(brackets))
         state[token] = {"shapes": shapes, "brackets": brackets, "members": members,
-                        "points": list(px.values())}
+                        "points": list(px.values()), "pieces": pieces}
         return state[token]
 
     def strip(canvas, tree, layout, style):
@@ -683,8 +719,30 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
             strip(canvas, tree, layout, style)
             return
         drawn = plan(canvas, tree, layout, style)
-        for d, _, _, _, _ in drawn["brackets"].values():
+        # a bracket stands outside what the layers before this one recorded, such as the chips of
+        # a tip_track ring, which were not there when the plan was made (#136)
+        blocked_now = _recorded(canvas)
+        if layout.kind == "radial":
+            # on a radial tree the bracket is an arc round the centre, as round tree figures mark a
+            # clade; it reaches a little less than halfway to the next tip on each side
+            centre = (canvas.px(0.0), canvas.py(0.0))
+            step = 0.4 * _tip_step(tree, layout)
+
+            def mark(tips_px, crown, push):
+                return _arc(tips_px, centre, push, step)
+        else:
+            mark = _bracket
+        for group, (tips_px, crown, held, _) in drawn["pieces"].items():
+            push = 6.0
+            d, points, mid, rim = mark(tips_px, crown, push)
+            while push < 400 and any(blocked_now((x - 4, y - 4, x + 4, y + 4)) for x, y in points):
+                push += 3.0
+                d, points, mid, rim = mark(tips_px, crown, push)
+            drawn["brackets"][group] = (d, points, mid, rim, held)
+        for d, points, _, _, _ in drawn["brackets"].values():
             canvas.raw_path(d, stroke=bracket_color, stroke_width=bracket_width)
+            xs, ys = [x for x, _ in points], [y for _, y in points]
+            canvas.claim_box(min(xs), min(ys), max(xs), max(ys))
         if not labels:
             return
         said = labels if isinstance(labels, dict) else None
@@ -767,7 +825,7 @@ def _warn(missing, strays, scattered, covered, bracketed: bool = False) -> None:
                         f"instead.")
     if strays:
         parts = [f"{g} {n}" for g, n in sorted(strays.items(), key=lambda kv: -kv[1])]
-        said.append(f"Tips outside their group's hull: {', '.join(parts)}.")
+        said.append(f"Tips outside their group's mark: {', '.join(parts)}.")
     if covered:
         parts = [f"{g} {n}" for g, n in sorted(covered.items(), key=lambda kv: -kv[1])]
         said.append(f"Leaves that cover tips of other groups: {', '.join(parts)}. On "
