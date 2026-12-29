@@ -160,7 +160,7 @@ class Figure:
                  cladogram: bool = False, orientation: str = "right", align_tips: bool = False,
                  cut: float | dict | None = None, daylight: bool | int | str = False,
                  start: float | None = None, end: float | None = None,
-                 layers: tuple[Layer, ...] = ()) -> None:
+                 inner: float | None = None, layers: tuple[Layer, ...] = ()) -> None:
         if layout not in _LAYOUTS:
             raise ValueError(f"unknown layout {layout!r}; choose from {sorted(_LAYOUTS)}")
         if orientation != "right" and layout not in _TURNS:
@@ -174,6 +174,12 @@ class Figure:
         if (start is not None or end is not None) and layout != "radial":
             raise ValueError(f"start= and end= are the angles the radial layout spreads its tips "
                              f"over; the {layout} layout has none")
+        if inner is not None and layout != "radial":
+            raise ValueError(f"inner= is the radius the radial layout draws its root at; the "
+                             f"{layout} layout has none")
+        if inner is not None and not (math.isfinite(float(inner)) and float(inner) >= 0.0):
+            raise ValueError(f"inner= is a proportion of the tree's depth, so it has to be zero or "
+                             f"more; got {inner}")
         if layout == "radial":
             lo = 0.0 if start is None else float(start)
             hi = 350.0 if end is None else float(end)
@@ -220,6 +226,8 @@ class Figure:
         # the angles a radial tree's tips are spread over; the rest of the circle is the seam (#122)
         self.start = start
         self.end = end
+        # the radius the root of a radial tree is drawn at, as a proportion of its depth (#125)
+        self.inner = None if inner is None else float(inner)
         self.style = style or Style()
         self.dashed = dashed  # node names whose branch is drawn dashed (e.g. extinct lineages)
         # whether to draw the default-colour base skeleton first. Turn OFF when a colouring layer
@@ -240,7 +248,7 @@ class Figure:
                       dashed=self.dashed, skeleton=self.skeleton, cladogram=self.cladogram,
                       orientation=self.orientation, align_tips=self.align_tips,
                       cut=self.cut, daylight=self.daylight, start=self.start, end=self.end,
-                      layers=self.layers + (layer,))
+                      inner=self.inner, layers=self.layers + (layer,))
 
     def with_size(self, width: float, height: float) -> "Figure":
         """A copy of this figure rendered at a given pixel size (same tree, layers, style otherwise).
@@ -253,7 +261,7 @@ class Figure:
                       dashed=self.dashed, skeleton=self.skeleton, cladogram=self.cladogram,
                       orientation=self.orientation, align_tips=self.align_tips,
                       cut=self.cut, daylight=self.daylight, start=self.start, end=self.end,
-                      layers=self.layers)
+                      inner=self.inner, layers=self.layers)
 
     def _lay_out(self) -> Layout:
         """This figure's layout. One place, so an option reaches the drawing, ``geometry()`` and
@@ -265,7 +273,8 @@ class Figure:
         if self.layout in _ALIGNS:
             extra["align_tips"] = self.align_tips
         if self.layout == "radial":
-            extra.update({k: v for k, v in (("start", self.start), ("end", self.end))
+            extra.update({k: v for k, v in (("start", self.start), ("end", self.end),
+                                            ("inner", self.inner))
                           if v is not None})
         if self.layout in _DAYLIGHT:
             extra["daylight"] = self.daylight
@@ -449,7 +458,7 @@ def plot(tree: Tree, *, layout: str = "rectangular", stem: bool = True,
          cladogram: bool = False, orientation: str = "right",
          align_tips: bool = False, cut: float | dict | None = None,
          daylight: bool | int | str = False, start: float | None = None,
-         end: float | None = None) -> Figure:
+         end: float | None = None, inner: float | None = None) -> Figure:
     """Start a figure for ``tree``. Add layers with ``+``, then :meth:`Figure.save`. ``dashed`` is an
     optional set of node names whose branches are drawn dashed (e.g. extinct lineages). Set
     ``skeleton=False`` when a colouring layer paints every branch itself (so dashed branches are not
@@ -488,12 +497,17 @@ def plot(tree: Tree, *, layout: str = "rectangular", stem: bool = True,
     last tip and the first. Widen it for ring names or a key (``end=320``), or draw a half circle
     (``start=180, end=360``). A ring is left open across a seam wider than the default ten degrees.
 
+    ``inner`` draws the root of a **radial** tree on a circle instead of at the centre. Its radius
+    is that proportion of the tree's depth (``inner=0.3``), and every node moves out by the same
+    amount, so an old root split has room for marks and names near the middle. Depths, times and
+    ``branch_events`` keep their meaning: they count from the root's circle, not from the centre.
+
     The right and bottom margins are **automatic** unless the style pins them: the panel narrows
     until the tip names, the chips past them and any key placed beside the figure all fit the page.
     See :attr:`Style.margin_right`."""
     return Figure(tree, layout=layout, stem=stem, style=style, dashed=dashed, skeleton=skeleton,
                   cladogram=cladogram, orientation=orientation, align_tips=align_tips, cut=cut,
-                  daylight=daylight, start=start, end=end)
+                  daylight=daylight, start=start, end=end, inner=inner)
 
 
 def _draw_skeleton(canvas: Canvas, tree: Tree, layout: Layout, style: Style, dashed=None) -> None:

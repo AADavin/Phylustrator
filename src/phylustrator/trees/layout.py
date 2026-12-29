@@ -56,6 +56,9 @@ class Layout:
     #: of the circle is the seam, which a layer drawing round the tree leaves open when it is wider
     #: than the default ten degrees.
     span: tuple[float, float] | None = None
+    #: radial only: the radius the root is drawn at, in the tree's own units. A node is drawn this
+    #: far further out than its depth, so an old root split has room near the centre (#125).
+    inner: float = 0.0
 
     def x(self, node: Node) -> float:
         return self.coords[node][0]
@@ -67,7 +70,9 @@ class Layout:
         """How far ``node`` sits from the origin along the tree, in the tree's own units."""
         if self.depths is not None:
             return float(self.depths[node])
-        if self.kind in ("radial", "unrooted"):
+        if self.kind == "radial":
+            return math.hypot(*self.coords[node]) - self.inner
+        if self.kind == "unrooted":
             return math.hypot(*self.coords[node])
         return self.coords[node][0]
 
@@ -226,14 +231,21 @@ def rectangular(tree: Tree, *, stem: bool = True, cladogram: bool = False,
 
 
 def radial(tree: Tree, *, stem: bool = False, start: float = 0.0, end: float = 350.0,
-           cladogram: bool = False, align_tips: bool = False, cut: float | dict | None = None) -> Layout:
+           cladogram: bool = False, align_tips: bool = False, cut: float | dict | None = None,
+           inner: float = 0.0) -> Layout:
     """Circular phylogram: **radius** = distance from the crown at the centre, **angle** = tip order
     over ``[start, end)`` degrees. Leaving a small gap (the default ``end=350``) keeps the first and
     last tips from colliding at the seam.
 
     The root sits at the centre — a stem would become a spurious little circle there — so ``stem`` is
-    ignored (kept for a uniform layout interface). ``align_tips`` puts every tip on one circle."""
+    ignored (kept for a uniform layout interface). ``align_tips`` puts every tip on one circle.
+
+    ``inner`` draws the root on a circle instead of at the centre: its radius is that proportion of
+    the tree's depth, and every node moves out by the same amount (#125)."""
     base = _distance_from_crown(tree, cladogram, align_tips, cut)
+    hole = float(inner) * max(base.values(), default=0.0)
+    if hole:
+        base = {node: r + hole for node, r in base.items()}
     leaves = tree.leaves
     n = len(leaves)
     denom = max(n - 1, 1)
@@ -247,7 +259,7 @@ def radial(tree: Tree, *, stem: bool = False, start: float = 0.0, end: float = 3
     ys = [p[1] for p in coords.values()]
     return Layout("radial", coords, (min(xs), max(xs)), (min(ys), max(ys)),
                   root_branch=0.0, angle=angle, cut=cut, cut_at=cut_branches(tree, cut),
-                  span=(float(start), float(end)))
+                  span=(float(start), float(end)), inner=hole)
 
 
 def diagonal(tree: Tree, *, stem: bool = True, cladogram: bool = False,

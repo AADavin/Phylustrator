@@ -54,7 +54,7 @@ def node_intervals(spans, *, color: str = "#6a9bd8", colors: dict | None = None,
         if flat:
             end = max(layout.depth(n) for n in tree.walk())
         else:
-            end = stem_off + max(math.hypot(layout.x(n), layout.y(n)) for n in tree.walk())
+            end = stem_off + max(layout.depth(n) for n in tree.walk())
         # a left-facing diagonal tree counts its depth the other way along the axis
         sign = -1.0 if layout.orientation == "left" else 1.0
         for name, (lo, hi) in table.items():
@@ -69,7 +69,8 @@ def node_intervals(spans, *, color: str = "#6a9bd8", colors: dict | None = None,
                 canvas.claim_box(x0, py - width / 2, x1, py + width / 2)
             else:
                 a = layout.angle[node]
-                r0, r1 = max(lo - stem_off, 0.0), max(hi - stem_off, 0.0)
+                r0 = max(lo - stem_off, 0.0) + layout.inner
+                r1 = max(hi - stem_off, 0.0) + layout.inner
                 canvas.line(r0 * math.cos(a), r0 * math.sin(a), r1 * math.cos(a), r1 * math.sin(a),
                             paint, width, opacity=opacity, cap=cap)
 

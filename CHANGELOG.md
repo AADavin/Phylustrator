@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `plot(layout="radial", start=..., end=...)` sets the angles the tips are spread over, so the seam
   can be widened for ring names or a key, or the tree drawn as a half circle (#122).
+- `plot(layout="radial", inner=...)` draws the root on a circle instead of at the centre, with a
+  radius that is that proportion of the tree's depth. An old root split then has room for marks
+  and names. Depths still count from the root, so `time_marker`, `branch_events`,
+  `node_intervals`, `spindles` and `highlight_clade(start=...)` move out with the tree (#125).
 - `clades(shape="bracket")` marks every group with a bracket past its tips instead of a hull behind
   its branches: an arc round the tree on a radial layout. Brackets cover no one else's tips, and they
   stand outside `tip_track` rings added before them (#136).

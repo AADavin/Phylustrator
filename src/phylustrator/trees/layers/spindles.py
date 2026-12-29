@@ -40,13 +40,14 @@ def branch_spindles(marks, *, length: float | None = None, height: float = 5.0,
         stem_off = float(tree.root.length or 0.0) if radial else 0.0
 
         def dist(node):
-            return math.hypot(layout.x(node), layout.y(node)) if radial else layout.x(node)
+            return layout.depth(node) if radial else layout.x(node)
 
         def place(node, t):
             if not radial:
                 return t, layout.y(node)
             a = layout.angle[node]
-            return t * math.cos(a), t * math.sin(a)
+            r = t + layout.inner                     # out from the root's circle (#125)
+            return r * math.cos(a), r * math.sin(a)
 
         for raw in marks:
             m = _unpack(raw)

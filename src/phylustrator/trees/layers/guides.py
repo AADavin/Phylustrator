@@ -444,6 +444,7 @@ def time_marker(*times, color: str = "#444444", width: float = 1.5, dash: bool =
                 if r < 0:
                     raise ValueError(f"time_marker at {t:g} falls inside the root stem, which the "
                                      f"radial layout does not draw: its centre is the crown, at {stem:g}")
+                r += layout.inner                   # out from the root's circle (#125)
                 canvas.data_ring(r, color, width, dash=dash)
                 if label and i == 0:
                     canvas.text(0.0, -r, label, dy=-8, anchor="middle", color=color, size=ls)

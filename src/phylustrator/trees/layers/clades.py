@@ -92,7 +92,7 @@ def clade_wedge(canvas, tree, layout, clade: str, pad: float = 0.4, pad_px: floa
         _validate_start(start, max(layout.depth(leaf) for leaf in leaves) + stem)
         if start < stem:
             raise ValueError("start falls inside the root stem, which the radial layout does not draw")
-        inner = abs(canvas.px(start - stem) - cx)
+        inner = abs(canvas.px(start - stem + layout.inner) - cx)
     a0, a1 = min(angles) - pad * step, max(angles) + pad * step
     # never past halfway to the next tip outside the clade, which may sit just across the seam
     # (#122): with few tips, the seam is narrower than the padding

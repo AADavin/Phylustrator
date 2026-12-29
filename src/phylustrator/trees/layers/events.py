@@ -149,8 +149,9 @@ def branch_events(events, *, styles: dict | None = None, size: float = 5.5,
         def place(node, t):
             """An event at distance ``t`` on ``node``'s branch, in layout coordinates."""
             if radial:
-                a = layout.angle[node]                   # the distance is the radius
-                return t * math.cos(a), t * math.sin(a)
+                a = layout.angle[node]                   # the distance, out from the root's circle
+                r = t + layout.inner
+                return r * math.cos(a), r * math.sin(a)
             # No axis carries the distance in general — a turned tree runs its depth down the
             # page, a left-facing one counts it backwards — so walk this node's own drawn branch:
             # the fraction of its depth range that `t` stands at is the fraction of the segment.
