@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clades(shape="bracket")` marks every group with a bracket past its tips instead of a hull behind
   its branches: an arc round the tree on a radial layout. Brackets cover no one else's tips, and they
   stand outside `tip_track` rings added before them (#136).
+- `clades(avoid_other_tips=True)` keeps a hull off the tips of other groups. A hull that would cover
+  one is drawn again at half its `pad`, a quarter, then none, while the other hulls keep theirs. A
+  group whose tightest hull still covers another group's tip gets a bracket, and the warning names
+  it (#157).
 - `highlight_clade(label=...)` names the clade: a bar in the clade's colour along its tips and the
   name beside it, past the tip names on a rectangular tree and past the rim of the wedge on a radial
   one. The name clears the tip names even when they are added after the shading (#134).

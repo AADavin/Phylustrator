@@ -514,7 +514,8 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
            most: float = 0.5, pad: float = 3.0, labels=True, label_size: float | None = None,
            label_color: str | None = None, gap: float = 14.0, leader_color: str = "#9a9a9a",
            leader_width: float = 0.8, scattered: str = "bracket", bracket_color: str = "#8a8a8a",
-           bracket_width: float = 1.0, quiet: bool = False, shape: str = "leaf"):
+           bracket_width: float = 1.0, quiet: bool = False, shape: str = "leaf",
+           avoid_other_tips: bool = False):
     """Shade each named group of tips with a hull and name it outside the tree. Returns a layer.
 
     ``groups`` is ``{tip: group}``, ``{group: [tips]}``, or the path to a TSV or CSV of tips and
@@ -548,6 +549,11 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
     group's tips instead of a hull behind its branches. Brackets cover no one else's tips and leave
     the area of the tree free for ``tip_track`` rings, which they stand outside of when the rings are
     added first. ``shape="leaf"``, the default, draws the hulls.
+
+    ``avoid_other_tips=True`` keeps a hull off the tips of other groups. A hull that would cover one
+    is drawn again tighter, at half of ``pad``, a quarter, then none; the other hulls keep their
+    ``pad``. A group whose tightest hull still covers another group's tip gets a bracket instead,
+    and the warning names it.
 
     What could not be shown cleanly is said in one warning, by group: the tips left outside a group's
     hull, the scattered groups and how much of each its bracket holds, and any tip of another group a
@@ -594,6 +600,7 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
             fans = {}
         shapes = {}
         covered: dict[str, int] = {}
+        unsafe: dict[str, int] = {}            # groups given a bracket, as no hull left others out
         for group, (base, cut, which, held) in fans.items():
             away = cut.parent if which == "below" else cut
             nodes = _reach(base, away)
@@ -601,13 +608,29 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
                 leaf = next(n for n in nodes if n.is_leaf)
                 shapes[group] = (None, None, None, px[id(leaf)], 1)
                 continue
-            drawn = _hull_shape([px[id(n)] for n in nodes if n is not base], px[id(base)], pad)
+            own = {id(n) for n in nodes}
+            foreign = [px[id(n)] for n in tree.leaves if id(n) not in own]
+            # with avoid_other_tips, a hull that covers another group's tip is tried again tighter,
+            # down to no padding at all; the other hulls keep theirs (#157)
+            tries = [pad, pad / 2, pad / 4, 0.0] if avoid_other_tips and pad > 0 else [pad]
+            for tight in tries:
+                drawn = _hull_shape([px[id(n)] for n in nodes if n is not base], px[id(base)],
+                                    tight)
+                if drawn is None:
+                    break
+                hit = sum(1 for x, y in foreign if _inside(x, y, drawn[1]))
+                if not hit:
+                    break
             if drawn is None:
+                continue
+            if hit and avoid_other_tips:
+                # no hull leaves the other tips out: the group is marked with a bracket instead
+                pieces[group] = ([px[id(n)] for n in nodes if n.is_leaf], px[id(base)], held,
+                                 [n.name for n in nodes if n.is_leaf])
+                unsafe[group] = hit
                 continue
             d, outline, mid, rim = drawn
             shapes[group] = (d, outline, mid, rim, held)
-            own = {id(n) for n in nodes}
-            hit = sum(1 for n in tree.leaves if id(n) not in own and _inside(*px[id(n)], outline))
             if hit:
                 covered[group] = hit
         members = {}
@@ -629,7 +652,7 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
             brackets[group] = (d, points, mid, rim, held)
             members[group] = names
         if not quiet:
-            _warn(missing, strays, scattered, covered, bracketed=bool(brackets))
+            _warn(missing, strays, scattered, covered, bracketed=bool(brackets), unsafe=unsafe)
         state[token] = {"shapes": shapes, "brackets": brackets, "members": members,
                         "points": list(px.values()), "pieces": pieces}
         return state[token]
@@ -810,7 +833,8 @@ def clades(groups, *, columns=(0, 1), color: str = "#7E9CB8", palette: dict | No
     return layer
 
 
-def _warn(missing, strays, scattered, covered, bracketed: bool = False) -> None:
+def _warn(missing, strays, scattered, covered, bracketed: bool = False,
+          unsafe: dict | None = None) -> None:
     said = []
     if scattered:
         parts = [f"{g} ({held} of {n} in its best clean branch)" if held else f"{g} (no clean branch)"
@@ -831,6 +855,10 @@ def _warn(missing, strays, scattered, covered, bracketed: bool = False) -> None:
         said.append(f"Leaves that cover tips of other groups: {', '.join(parts)}. On "
                     f"layout='unrooted' without daylight, or with daylight='backbone', each group "
                     f"has a slice of its own.")
+    if unsafe:
+        parts = [f"{g} {n}" for g, n in sorted(unsafe.items(), key=lambda kv: -kv[1])]
+        said.append(f"Groups with a bracket, as even a hull with no padding covers tips of other "
+                    f"groups: {', '.join(parts)}.")
     if missing:
         shown = ", ".join(missing[:5]) + (", …" if len(missing) > 5 else "")
         said.append(f"{len(missing)} name(s) in the table are not tips of this tree: {shown}.")
